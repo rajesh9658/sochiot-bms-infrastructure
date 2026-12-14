@@ -1,0 +1,84 @@
+# =============================================================================
+# Host-Based Nginx Site Example (When Nginx runs directly on the Ubuntu host)
+# Do NOT overwrite existing host configs; copy/adapt into /etc/nginx/sites-available/
+# Pair with: COMPOSE_FILE=docker-compose.yml:docker-compose.infra.yml:docker-compose.production.yml:docker-compose.host-nginx.yml
+# (and omit `gateway` from COMPOSE_PROFILES).
+# =============================================================================
+
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 80;
+    server_name bms.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name bms.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/bms.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/bms.example.com/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    client_max_body_size 20m;
+
+    proxy_http_version 1.1;
+    proxy_set_header Host              $host;
+    proxy_set_header X-Real-IP         $remote_addr;
+    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id      $request_id;
+
+    location ^~ /api/v1/internal/ { return 404; }
+    location ^~ /internal/         { return 404; }
+    location ^~ /bootstrap/v1/     { return 404; }
+
+    location ^~ /api/v1/ {
+        proxy_pass http://127.0.0.1:3001;
+    }
+
+    location ^~ /invitations/ {
+        proxy_pass http://127.0.0.1:3001;
+    }
+
+    location ^~ /socket.io/ {
+        proxy_pass http://127.0.0.1:3001;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_buffering off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
+    location = /api/config/v1/openapi.json {
+        proxy_pass http://127.0.0.1:3101/openapi.json;
+    }
+
+    location ^~ /api/config/v1/ {
+        proxy_pass http://127.0.0.1:3101;
+    }
+
+    location = /api/events/v1/openapi.json {
+        proxy_pass http://127.0.0.1:3201/openapi.json;
+    }
+
+    location ^~ /api/events/v1/ {
+        proxy_pass http://127.0.0.1:3201;
+    }
+
+    location = /api/scheduler/v1/openapi.json {
+        proxy_pass http://127.0.0.1:3301/openapi.json;
+    }
+
+    location ^~ /api/scheduler/v1/ {
+        proxy_pass http://127.0.0.1:3301;
+    }
+
+    location / {
+        return 404;
+    }
+}

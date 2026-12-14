@@ -1,0 +1,209 @@
+# =============================================================================
+# Managed Stateful Infrastructure Overlay
+# Included automatically when INFRA_MODE=managed.
+# Omit from COMPOSE_FILE when INFRA_MODE=external.
+# =============================================================================
+
+x-infra-logging: &infra-logging
+  driver: "json-file"
+  options:
+    max-size: "50m"
+    max-file: "5"
+
+services:
+  postgres:
+    image: postgres:16.8-alpine
+    restart: unless-stopped
+    stop_grace_period: 30s
+    env_file:
+      - ${SECRETS_DIR:?SECRETS_DIR is required}/infra.env
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/postgres/init-roles.sh:/docker-entrypoint-initdb.d/01-init-roles.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 10s
+    logging: *infra-logging
+    networks:
+      - sochiot_internal
+
+  mongo:
+    image: mongo:8.0.6
+    restart: unless-stopped
+    stop_grace_period: 30s
+    env_file:
+      - ${SECRETS_DIR:?SECRETS_DIR is required}/infra.env
+    volumes:
+      - mongo_data:/data/db
+      - ./infrastructure/mongo/init-users.sh:/docker-entrypoint-initdb.d/01-init-users.sh:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    logging: *infra-logging
+    networks:
+      - sochiot_internal
+
+  redis:
+    image: redis:7.4.2-alpine
+    restart: unless-stopped
+    stop_grace_period: 15s
+    env_file:
+      - ${SECRETS_DIR:?SECRETS_DIR is required}/infra.env
+    command:
+      - sh
+      - -c
+      - 'if [ -n "$${REDIS_PASSWORD:-}" ]; then exec redis-server /usr/local/etc/redis/redis.conf --requirepass "$${REDIS_PASSWORD}"; else exec redis-server /usr/local/etc/redis/redis.conf; fi'
+    volumes:
+      - redis_data:/data
+      - ./infrastructure/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$${REDIS_PASSWORD:-}\" redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    logging: *infra-logging
+    networks:
+      - sochiot_internal
+
+  emqx:
+    image: emqx/emqx:5.8.6
+    restart: unless-stopped
+    stop_grace_period: 20s
+    env_file:
+      - ${SECRETS_DIR:?SECRETS_DIR is required}/infra.env
+    ports:
+      - "${EMQX_BIND_IP:-0.0.0.0}:${EMQX_MQTTS_PORT:-8883}:8883"
+    volumes:
+      - emqx_data:/opt/emqx/data
+      - ./infrastructure/emqx/emqx.conf:/opt/emqx/etc/emqx.conf:ro
+      - ./infrastructure/emqx/acl.conf:/opt/emqx/etc/acl.conf:ro
+      - ${SECRETS_DIR:?SECRETS_DIR is required}/emqx/bootstrap-users.csv:/opt/emqx/etc/bootstrap-users.csv:ro
+      - ${SECRETS_DIR:?SECRETS_DIR is required}/emqx/bootstrap-apikeys.txt:/opt/emqx/etc/bootstrap-apikeys.txt:ro
+      - ${CERTS_DIR:?CERTS_DIR is required}:/opt/emqx/etc/certs:ro
+    healthcheck:
+      test: ["CMD", "emqx", "ctl", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    logging: *infra-logging
+    networks:
+      - sochiot_internal
+      - sochiot_edge
+
+  # Optional legacy RabbitMQ broker (only started when `rabbitmq` profile is enabled)
+  rabbitmq:
+    image: rabbitmq:3.13.7-alpine
+    restart: unless-stopped
+    profiles: ["rabbitmq"]
+    env_file:
+      - ${SECRETS_DIR:?SECRETS_DIR is required}/infra.env
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    logging: *infra-logging
+    networks:
+      - sochiot_internal
+
+  # Dependency wiring onto managed stateful services
+  bms-migrate:
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  bms-backend:
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      bms-migrate:
+        condition: service_completed_successfully
+
+  config-migrate:
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  config-api:
+    depends_on:
+      config-migrate:
+        condition: service_completed_successfully
+      emqx:
+        condition: service_healthy
+
+  config-worker:
+    depends_on:
+      config-migrate:
+        condition: service_completed_successfully
+      emqx:
+        condition: service_healthy
+
+  event-bootstrap:
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  event-api:
+    depends_on:
+      event-bootstrap:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  event-worker:
+    depends_on:
+      event-bootstrap:
+        condition: service_completed_successfully
+      emqx:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  event-batch-writer:
+    depends_on:
+      event-bootstrap:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  scheduler-migrate:
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  scheduler-api:
+    depends_on:
+      scheduler-migrate:
+        condition: service_completed_successfully
+
+  scheduler-worker:
+    depends_on:
+      scheduler-migrate:
+        condition: service_completed_successfully
+
+volumes:
+  postgres_data:
+    name: ${COMPOSE_PROJECT_NAME:-sochiot-bms}_postgres_data
+  mongo_data:
+    name: ${COMPOSE_PROJECT_NAME:-sochiot-bms}_mongo_data
+  redis_data:
+    name: ${COMPOSE_PROJECT_NAME:-sochiot-bms}_redis_data
+  emqx_data:
+    name: ${COMPOSE_PROJECT_NAME:-sochiot-bms}_emqx_data
+  rabbitmq_data:
+    name: ${COMPOSE_PROJECT_NAME:-sochiot-bms}_rabbitmq_data

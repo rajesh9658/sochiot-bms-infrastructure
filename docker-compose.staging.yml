@@ -1,0 +1,17 @@
+# =============================================================================
+# Staging Environment Override
+# Independent ports/volumes via COMPOSE_PROJECT_NAME=sochiot-staging.
+# Safe to combine with either managed or external infrastructure.
+# =============================================================================
+
+services:
+  bms-backend:
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "3"
+
+  nginx:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

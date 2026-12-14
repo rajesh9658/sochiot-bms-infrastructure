@@ -1,0 +1,284 @@
+name: ${COMPOSE_PROJECT_NAME:-sochiot-bms}
+
+x-app-logging: &app-logging
+  driver: "json-file"
+  options:
+    max-size: "50m"
+    max-file: "5"
+
+x-app-defaults: &app-defaults
+  restart: unless-stopped
+  pull_policy: ${APP_PULL_POLICY:-always}
+  stop_grace_period: 30s
+  logging: *app-logging
+  networks:
+    - sochiot_internal
+
+services:
+  # ===========================================================================
+  # Priority 1: Core BMS Backend (ismartaccess_bms_backend)
+  # ===========================================================================
+  bms-migrate:
+    image: ${BMS_BACKEND_IMAGE:-raj967/sochiot-bms-backend}:${BMS_BACKEND_TAG:-latest}
+    pull_policy: ${APP_PULL_POLICY:-always}
+    restart: "no"
+    profiles: ["bms-backend", "core", "full"]
+    env_file:
+      - ${SECRETS_DIR:?SECRETS_DIR is required}/bms-backend.env
+    command: ["npx", "prisma", "migrate", "deploy"]
+    logging: *app-logging
+    networks:
+      - sochiot_internal
+
+  bms-backend:
+    <<: *app-defaults
+    image: ${BMS_BACKEND_IMAGE:-raj967/sochiot-bms-backend}:${BMS_BACKEND_TAG:-latest}
+    profiles: ["bms-backend", "core", "full"]
+    env_file:
+      - ${SECRETS_DIR:?SECRETS_DIR is required}/bms-backend.env
+    depends_on:
+      bms-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 25s
+    networks:
+      - sochiot_internal
+      - sochiot_edge
+
+  # ===========================================================================
+  # Priority 2: Config Engine (Bms_config_engine/config-engine)
+  # ===========================================================================
+  config-migrate:
+    image: ${CONFIG_ENGINE_IMAGE:-raj967/sochiot-config-engine}:${CONFIG_ENGINE_TAG:-latest}
+    pull_policy: ${APP_PULL_POLICY:-always}
+    restart: "no"
+    profiles: ["config-engine", "core", "full"]
+    env_file:
+      - ${SECRETS_DIR:?SECRETS_DIR is required}/config-engine.env
+    command: ["node", "config-engine/dist/infra/db/migrate.js"]
+    logging: *app-logging
+    networks:
+      - sochiot_internal
+
+  config-api:
+    <<: *app-defaults
+    image: ${CONFIG_ENGINE_IMAGE:-raj967/sochiot-config-engine}:${CONFIG_ENGINE_TAG:-latest}
+    profiles: ["config-engine", "core", "full"]
+    env_file:
+      - ${SECRETS_DIR:?SECRETS_DIR is required}/config-engine.env
+    volumes:
+      - ${CERTS_DIR:?CERTS_DIR is required}:/etc/sochiot/certs:ro
+    depends_on:
+      config-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3101/api/config/v1/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    networks:
+      - sochiot_internal
+      - sochiot_edge
+
+  config-worker:
+    <<: *app-defaults
+    image: ${CONFIG_ENGINE_IMAGE:-raj967/sochiot-config-engine}:${CONFIG_ENGINE_TAG:-latest}
+    profiles: ["config-engine", "core", "full"]
+    command: ["node", "config-engine/dist/worker/index.js"]
+    env_file:
+      - ${SECRETS_DIR:?SECRETS_DIR is required}/config-engine.env
+    volumes:
+      - ${CERTS_DIR:?CERTS_DIR is required}:/etc/sochiot/certs:ro
+    depends_on:
+      config-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3102/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  # ===========================================================================
+  # Priority 3: Device Event Engine (Bms_config_engine/device-event-engine)
+  # ===========================================================================
+  event-bootstrap:
+    image: ${EVENT_ENGINE_IMAGE:-raj967/sochiot-event-engine}:${EVENT_ENGINE_TAG:-latest}
+    pull_policy: ${APP_PULL_POLICY:-always}
+    restart: "no"
+    profiles: ["event-engine", "full"]
+    env_file:
+      - ${SECRETS_DIR:?SECRETS_DIR is required}/event-engine.env
+    command: ["node", "device-event-engine/dist/infra/mongo/bootstrap.js"]
+    logging: *app-logging
+    networks:
+      - sochiot_internal
+
+  event-api:
+    <<: *app-defaults
+    image: ${EVENT_ENGINE_IMAGE:-raj967/sochiot-event-engine}:${EVENT_ENGINE_TAG:-latest}
+    profiles: ["event-engine", "full"]
+    env_file:
+      - ${SECRETS_DIR:?SECRETS_DIR is required}/event-engine.env
+    depends_on:
+      event-bootstrap:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3201/api/events/v1/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    networks:
+      - sochiot_internal
+      - sochiot_edge
+
+  event-worker:
+    <<: *app-defaults
+    image: ${EVENT_ENGINE_IMAGE:-raj967/sochiot-event-engine}:${EVENT_ENGINE_TAG:-latest}
+    profiles: ["event-engine", "full"]
+    command: ["node", "device-event-engine/dist/worker/index.js"]
+    env_file:
+      - ${SECRETS_DIR:?SECRETS_DIR is required}/event-engine.env
+    volumes:
+      - ${CERTS_DIR:?CERTS_DIR is required}:/etc/sochiot/certs:ro
+    depends_on:
+      event-bootstrap:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3202/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  event-batch-writer:
+    <<: *app-defaults
+    image: ${EVENT_ENGINE_IMAGE:-raj967/sochiot-event-engine}:${EVENT_ENGINE_TAG:-latest}
+    profiles: ["event-engine", "full"]
+    command: ["node", "device-event-engine/dist/worker/batch-writer.js"]
+    env_file:
+      - ${SECRETS_DIR:?SECRETS_DIR is required}/event-engine.env
+    depends_on:
+      event-bootstrap:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3203/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  # ===========================================================================
+  # Priority 4: Scheduler Engine (Bms_config_engine/scheduler-engine)
+  # ===========================================================================
+  scheduler-migrate:
+    image: ${SCHEDULER_ENGINE_IMAGE:-raj967/sochiot-scheduler-engine}:${SCHEDULER_ENGINE_TAG:-latest}
+    pull_policy: ${APP_PULL_POLICY:-always}
+    restart: "no"
+    profiles: ["scheduler-engine", "full"]
+    env_file:
+      - ${SECRETS_DIR:?SECRETS_DIR is required}/scheduler-engine.env
+    command: ["node", "scheduler-engine/dist/infra/db/migrate.js"]
+    logging: *app-logging
+    networks:
+      - sochiot_internal
+
+  scheduler-api:
+    <<: *app-defaults
+    image: ${SCHEDULER_ENGINE_IMAGE:-raj967/sochiot-scheduler-engine}:${SCHEDULER_ENGINE_TAG:-latest}
+    profiles: ["scheduler-engine", "full"]
+    env_file:
+      - ${SECRETS_DIR:?SECRETS_DIR is required}/scheduler-engine.env
+    depends_on:
+      scheduler-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3301/api/scheduler/v1/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    networks:
+      - sochiot_internal
+      - sochiot_edge
+
+  scheduler-worker:
+    <<: *app-defaults
+    image: ${SCHEDULER_ENGINE_IMAGE:-raj967/sochiot-scheduler-engine}:${SCHEDULER_ENGINE_TAG:-latest}
+    profiles: ["scheduler-engine", "full"]
+    command: ["node", "scheduler-engine/dist/worker/index.js"]
+    env_file:
+      - ${SECRETS_DIR:?SECRETS_DIR is required}/scheduler-engine.env
+    depends_on:
+      scheduler-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3302/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  # ===========================================================================
+  # Swagger / OpenAPI Interactive Docs UI (Stateless, optional in production)
+  # ===========================================================================
+  swagger-ui:
+    <<: *app-defaults
+    image: ${SWAGGER_UI_IMAGE:-docker.swagger.io/swaggerapi/swagger-ui}:${SWAGGER_UI_TAG:-latest}
+    profiles: ["swagger", "full"]
+    environment:
+      URLS: '[{"url":"/swagger/specs/config.json","name":"Config Engine (v1)"},{"url":"/swagger/specs/events.json","name":"Device Event Engine (v1)"},{"url":"/swagger/specs/scheduler.json","name":"Scheduler Engine (v1)"}]'
+      URLS_PRIMARY_NAME: "Config Engine (v1)"
+      VALIDATOR_URL: "none"
+      PERSIST_AUTHORIZATION: "true"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  # ===========================================================================
+  # Reverse Proxy / API Gateway (Nginx)
+  # ===========================================================================
+  nginx:
+    image: nginx:1.27.4-alpine
+    restart: unless-stopped
+    profiles: ["gateway", "core", "full"]
+    stop_grace_period: 15s
+    environment:
+      NGINX_ENVSUBST_FILTER: NGINX_
+      NGINX_SERVER_NAME: ${NGINX_SERVER_NAME:-localhost}
+      NGINX_SSL_PROTOCOLS: "TLSv1.2 TLSv1.3"
+    ports:
+      - "${NGINX_BIND_IP:-0.0.0.0}:${NGINX_HTTP_PORT:-8080}:8080"
+      - "${NGINX_BIND_IP:-0.0.0.0}:${NGINX_HTTPS_PORT:-8443}:8443"
+    volumes:
+      - ./gateway/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./gateway/nginx/conf.d/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ${CERTS_DIR:?CERTS_DIR is required}:/etc/nginx/certs:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/nginx-health >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    logging: *app-logging
+    networks:
+      - sochiot_edge
+      - sochiot_internal
+
+networks:
+  sochiot_internal:
+    name: ${COMPOSE_PROJECT_NAME:-sochiot-bms}_internal
+    driver: bridge
+    internal: true
+  sochiot_edge:
+    name: ${COMPOSE_PROJECT_NAME:-sochiot-bms}_edge
+    driver: bridge

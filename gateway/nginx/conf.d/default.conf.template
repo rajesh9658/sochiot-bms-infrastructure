@@ -1,0 +1,138 @@
+# Dynamic Docker embedded DNS allows Nginx to start cleanly even when
+# optional downstream engines (event-engine, scheduler-engine) are not deployed.
+resolver 127.0.0.11 valid=10s ipv6=off;
+
+server {
+    listen 8080;
+    listen 8443 ssl;
+    server_name ${NGINX_SERVER_NAME};
+
+    ssl_certificate     /etc/nginx/certs/server-cert.pem;
+    ssl_certificate_key /etc/nginx/certs/server-key.pem;
+    ssl_protocols       ${NGINX_SSL_PROTOCOLS};
+    ssl_session_cache   shared:SSL:10m;
+    ssl_session_timeout 10m;
+
+    proxy_http_version 1.1;
+    proxy_set_header Host              $host;
+    proxy_set_header X-Real-IP         $remote_addr;
+    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id      $request_id;
+    proxy_connect_timeout 10s;
+    proxy_send_timeout    60s;
+    proxy_read_timeout    60s;
+
+    # Gateway liveness
+    location = /nginx-health {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # Swagger / OpenAPI UI & Live Engine Specs
+    location = /swagger {
+        absolute_redirect off;
+        return 308 /swagger/;
+    }
+
+    location = /swagger/specs/config.json {
+        set $upstream_config http://config-api:3101;
+        rewrite ^ /openapi.json break;
+        proxy_pass $upstream_config;
+    }
+
+    location = /swagger/specs/events.json {
+        set $upstream_event http://event-api:3201;
+        rewrite ^ /openapi.json break;
+        proxy_pass $upstream_event;
+    }
+
+    location = /swagger/specs/scheduler.json {
+        set $upstream_scheduler http://scheduler-api:3301;
+        rewrite ^ /openapi.json break;
+        proxy_pass $upstream_scheduler;
+    }
+
+    location ^~ /swagger/ {
+        set $upstream_swagger http://swagger-ui:8080;
+        rewrite ^/swagger/(.*)$ /$1 break;
+        proxy_pass $upstream_swagger;
+    }
+
+    # Block internal service-to-service routes from public ingress
+    location ^~ /api/v1/internal/ {
+        return 404;
+    }
+
+    location ^~ /internal/ {
+        return 404;
+    }
+
+    location ^~ /bootstrap/v1/ {
+        return 404;
+    }
+
+    # Core BMS Backend API
+    location ^~ /api/v1/ {
+        set $upstream_bms http://bms-backend:3001;
+        proxy_pass $upstream_bms;
+    }
+
+    # Public invitation endpoints mounted outside /api/v1 in bms-backend
+    location ^~ /invitations/ {
+        set $upstream_bms http://bms-backend:3001;
+        proxy_pass $upstream_bms;
+    }
+
+    # BMS Backend Socket.IO WebSockets
+    location ^~ /socket.io/ {
+        set $upstream_bms http://bms-backend:3001;
+        proxy_pass $upstream_bms;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_buffering off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
+    # Config Engine API (+ OpenAPI JSON)
+    location = /api/config/v1/openapi.json {
+        set $upstream_config http://config-api:3101;
+        rewrite ^ /openapi.json break;
+        proxy_pass $upstream_config;
+    }
+
+    location ^~ /api/config/v1/ {
+        set $upstream_config http://config-api:3101;
+        proxy_pass $upstream_config;
+    }
+
+    # Device Event Engine API (+ OpenAPI JSON)
+    location = /api/events/v1/openapi.json {
+        set $upstream_event http://event-api:3201;
+        rewrite ^ /openapi.json break;
+        proxy_pass $upstream_event;
+    }
+
+    location ^~ /api/events/v1/ {
+        set $upstream_event http://event-api:3201;
+        proxy_pass $upstream_event;
+    }
+
+    # Scheduler Engine API (+ OpenAPI JSON)
+    location = /api/scheduler/v1/openapi.json {
+        set $upstream_scheduler http://scheduler-api:3301;
+        rewrite ^ /openapi.json break;
+        proxy_pass $upstream_scheduler;
+    }
+
+    location ^~ /api/scheduler/v1/ {
+        set $upstream_scheduler http://scheduler-api:3301;
+        proxy_pass $upstream_scheduler;
+    }
+
+    location / {
+        return 404;
+    }
+}

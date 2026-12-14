@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+COMMON_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${COMMON_DIR}/../.." && pwd)"
+
+log_info()  { printf '[INFO]  %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
+log_warn()  { printf '[WARN]  %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >&2; }
+log_error() { printf '[ERROR] %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >&2; }
+die()       { log_error "$*"; exit 1; }
+
+require_cmd() {
+  command -v "$1" >/dev/null 2>&1 || die "Required command not found: $1"
+}
+
+load_root_env() {
+  local env_file="${REPO_ROOT}/.env"
+  [[ -f "${env_file}" ]] || die "Root .env not found at ${env_file}. Run ./scripts/setup.sh <staging|production|onprem> first."
+  set -a
+  # shellcheck disable=SC1090
+  source "${env_file}"
+  set +a
+  if [[ -n "${SECRETS_DIR:-}" && "${SECRETS_DIR}" == ./* ]]; then
+    SECRETS_DIR="${REPO_ROOT}/${SECRETS_DIR#./}"
+  fi
+  if [[ -n "${CERTS_DIR:-}" && "${CERTS_DIR}" == ./* ]]; then
+    CERTS_DIR="${REPO_ROOT}/${CERTS_DIR#./}"
+  fi
+}
+
+dc() {
+  (cd "${REPO_ROOT}" && docker compose "$@")
+}
+
+# Read a single key from a dotenv file without exporting or echoing it.
+read_env_key() {
+  local file="$1"
+  local key="$2"
+  [[ -f "${file}" ]] || return 1
+  awk -F= -v k="${key}" '
+    $0 ~ /^[[:space:]]*#/ { next }
+    $1 == k {
+      sub(/^[^=]*=/, "", $0)
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", $0)
+      print $0
+      found=1
+      exit
+    }
+    END { if (!found) exit 1 }
+  ' "${file}"
+}
+
+sha256_str() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    printf '%s' "$1" | sha256sum | awk '{print $1}'
+  else
+    printf '%s' "$1" | openssl dgst -sha256 -r | awk '{print $1}'
+  fi
+}
+
+profile_enabled() {
+  local target="$1"
+  local profiles="${COMPOSE_PROFILES:-}"
+  [[ ",${profiles}," == *",${target},"* ]] || [[ ",${profiles}," == *",full,"* ]] || {
+    [[ ",${profiles}," == *",core,"* ]] && [[ "${target}" == "bms-backend" || "${target}" == "config-engine" || "${target}" == "gateway" ]]
+  }
+}
+
+expand_runtime_services() {
+  local target="$1"
+  case "${target}" in
+    bms-backend)      echo "bms-backend" ;;
+    config-engine)    echo "config-api config-worker" ;;
+    event-engine)     echo "event-api event-worker event-batch-writer" ;;
+    scheduler-engine) echo "scheduler-api scheduler-worker" ;;
+    swagger|swagger-ui) echo "swagger-ui" ;;
+    gateway|nginx)    echo "nginx" ;;
+    config-api|config-worker|event-api|event-worker|event-batch-writer|scheduler-api|scheduler-worker|swagger-ui)
+      echo "${target}"
+      ;;
+    all)
+      local out=()
+      profile_enabled "bms-backend" && out+=("bms-backend")
+      profile_enabled "config-engine" && out+=("config-api" "config-worker")
+      profile_enabled "event-engine" && out+=("event-api" "event-worker" "event-batch-writer")
+      profile_enabled "scheduler-engine" && out+=("scheduler-api" "scheduler-worker")
+      profile_enabled "swagger" && out+=("swagger-ui")
+      profile_enabled "gateway" && out+=("nginx")
+      echo "${out[*]}"
+      ;;
+    *)
+      die "Unknown service or group: ${target}"
+      ;;
+  esac
+}
+
+wait_service_healthy() {
+  local svc="$1"
+  local max_attempts="${2:-36}"
+  local sleep_sec="${3:-5}"
+  local cid status i
+
+  for ((i=1; i<=max_attempts; i++)); do
+    cid="$(dc ps -q "${svc}" 2>/dev/null || true)"
+    if [[ -n "${cid}" ]]; then
+      status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "${cid}" 2>/dev/null || echo "unknown")"
+      if [[ "${status}" == "healthy" || "${status}" == "running" ]]; then
+        log_info "Service '${svc}' is ${status}."
+        return 0
+      fi
+      if [[ "${status}" == "exited" || "${status}" == "dead" ]]; then
+        log_error "Service '${svc}' exited unexpectedly (status=${status})."
+        dc logs --tail 40 "${svc}" || true
+        return 1
+      fi
+    fi
+    sleep "${sleep_sec}"
+  done
+
+  log_error "Timed out waiting for '${svc}' to become healthy."
+  dc logs --tail 40 "${svc}" || true
+  return 1
+}

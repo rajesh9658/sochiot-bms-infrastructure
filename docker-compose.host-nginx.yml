@@ -1,0 +1,23 @@
+# =============================================================================
+# Host-Based Nginx Override
+# Use when the target host already runs Nginx directly on the OS and you omit
+# the `gateway` profile from COMPOSE_PROFILES. Publishes API ports ONLY on
+# 127.0.0.1 loopback so host Nginx can proxy to them safely.
+# =============================================================================
+
+services:
+  bms-backend:
+    ports:
+      - "127.0.0.1:${BMS_PORT:-3001}:3001"
+
+  config-api:
+    ports:
+      - "127.0.0.1:${CONFIG_API_PORT:-3101}:3101"
+
+  event-api:
+    ports:
+      - "127.0.0.1:${EVENT_API_PORT:-3201}:3201"
+
+  scheduler-api:
+    ports:
+      - "127.0.0.1:${SCHEDULER_API_PORT:-3301}:3301"

@@ -1,0 +1,3 @@
+user_id,password,is_superuser
+svc-config-worker,CHANGE_ME_CONFIG_MQTT_PASSWORD,false
+svc-event-worker,CHANGE_ME_EVENT_MQTT_PASSWORD,false

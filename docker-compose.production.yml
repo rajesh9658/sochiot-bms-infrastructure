@@ -1,0 +1,65 @@
+# =============================================================================
+# Production Environment Override
+# Strict network isolation: only Nginx (80/443) and EMQX MQTTS (8883) exposed.
+# =============================================================================
+
+services:
+  bms-backend:
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "100m"
+        max-file: "7"
+    deploy:
+      resources:
+        limits:
+          memory: 1536M
+
+  config-api:
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+
+  config-worker:
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+
+  event-api:
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+
+  event-worker:
+    deploy:
+      resources:
+        limits:
+          memory: 1024M
+
+  event-batch-writer:
+    deploy:
+      resources:
+        limits:
+          memory: 1024M
+
+  scheduler-api:
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  scheduler-worker:
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  nginx:
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "100m"
+        max-file: "7"

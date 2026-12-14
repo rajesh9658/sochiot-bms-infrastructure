@@ -1,0 +1,10 @@
+# =============================================================================
+# Client On-Premises / Intranet Environment Override
+# Supports binding to a specific LAN IP and local DNS host resolution.
+# Safe to combine with either managed or external infrastructure.
+# =============================================================================
+
+services:
+  nginx:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

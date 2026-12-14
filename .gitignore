@@ -1,0 +1,39 @@
+# Local environment and secret files (NEVER commit live credentials)
+.env
+.env.*
+!.env.example
+*.env
+!*.env.example
+
+# Initialized per-environment secrets, certificates, and EMQX bootstrap files
+environments/**/.secrets/
+environments/**/certs/
+infrastructure/emqx/bootstrap-users.csv
+infrastructure/emqx/bootstrap-apikeys.txt
+
+# Certificates and private keys
+*.pem
+*.key
+*.crt
+*.csr
+*.p12
+*.pfx
+*.srl
+
+# Runtime data, logs, backups, and deployment state
+data/
+logs/
+backups/
+.deploy-state/
+*.tar
+*.tar.gz
+*.tgz
+*.sql
+*.sql.gz
+*.dump
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+*.swp
+*~
