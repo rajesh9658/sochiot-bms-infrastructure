@@ -4,9 +4,14 @@
 !.env.example
 *.env
 !*.env.example
+services/**/.env
+infrastructure/*.env
 
 # Initialized per-environment secrets, certificates, and EMQX bootstrap files
+.secrets/
+environments/*/.secrets/
 environments/**/.secrets/
+environments/*/certs/
 environments/**/certs/
 infrastructure/emqx/bootstrap-users.csv
 infrastructure/emqx/bootstrap-apikeys.txt

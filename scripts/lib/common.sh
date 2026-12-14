@@ -16,10 +16,15 @@ require_cmd() {
 load_root_env() {
   local env_file="${REPO_ROOT}/.env"
   [[ -f "${env_file}" ]] || die "Root .env not found at ${env_file}. Run ./scripts/setup.sh <staging|production|onprem> first."
+  local caller_profiles="${COMPOSE_PROFILES:-}"
   set -a
   # shellcheck disable=SC1090
   source "${env_file}"
   set +a
+  if [[ -n "${caller_profiles}" ]]; then
+    COMPOSE_PROFILES="${caller_profiles}"
+    export COMPOSE_PROFILES
+  fi
   if [[ -n "${SECRETS_DIR:-}" && "${SECRETS_DIR}" == ./* ]]; then
     SECRETS_DIR="${REPO_ROOT}/${SECRETS_DIR#./}"
   fi
