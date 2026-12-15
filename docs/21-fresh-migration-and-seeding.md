@@ -13,7 +13,7 @@ All seed inputs are stored in the git-ignored file `${SECRETS_DIR}/seed.env` (in
 | **1. DB Roles & Schemas** | `infrastructure/postgres/init-roles.sh` | `bms_db` (`bms_user`), `config_engine` (`config_engine`), `scheduler_engine` (`scheduler_engine`) | Managed PostgreSQL 16.8 |
 | **2. BMS Schema Migration** | `docker compose run --rm --no-deps bms-migrate` (`npx prisma migrate deploy`) | All BMS tables & `_prisma_migrations` | `raj967/sochiot-bms-backend:latest` |
 | **3. RBAC Permissions & Roles** | `node dist/modules/rbac/rbac.deploy.js` | Full permission registry, 15 predefined roles (`SUPER_ADMIN`, `ADMIN`, `MANAGER`, `OPERATOR`, `VIEWER`, etc.), Redis cache flush | Compiled inside `raj967/sochiot-bms-backend:latest` |
-| **4. SuperAdmin + Org Hierarchy + Service Keys** | `./scripts/seed-bms.sh` (reads `${SECRETS_DIR}/seed.env`) | `Company` -> `Tenant` -> `Zone` -> `TenantArea` -> `Site`, `SUPER_ADMIN` user, optional role users, and `CONFIG_ENGINE` + `EVENT_ENGINE` service API keys | `scripts/seed-bms.sh` + `/app/dist` |
+| **4. SuperAdmin + Org Hierarchy + Service Keys** | `./scripts/seed-bms.sh` (reads `${SECRETS_DIR}/seed.env`) | `Company` -> `Tenant` -> `Zone` -> `TenantArea` -> `Site`, `SUPER_ADMIN` user, optional role users, and `CONFIG_ENGINE`, `EVENT_ENGINE`, `SCHEDULER_ENGINE` service API keys | `scripts/seed-bms.sh` + `/app/dist` |
 | **5. Engine Migrations / Bootstrap** | `config-migrate`, `event-bootstrap`, `scheduler-migrate` | `config_engine` (39 tables), MongoDB `device_events` collections/validators/indexes, `scheduler_engine` schema | Respective Docker Hub images |
 
 > **Why not `npm run db:seed` or `npm run create-superadmin` inside the container?**
@@ -36,7 +36,7 @@ All inputs come from `${SECRETS_DIR}/seed.env` (never committed):
 | `SEED_COMPANY_NAME`, `SEED_COMPANY_CODE`, `SEED_COMPANY_EMAIL` | Opt | Root `Company` record (`SOCHIOT_HQ`) |
 | `SEED_TENANT_NAME`, `SEED_TENANT_EMAIL` | Opt | Initial `Tenant` linked to `Company` |
 | `SEED_ZONE_NAME`, `SEED_TENANT_AREA_NAME`, `SEED_SITE_NAME` | Opt | Initial `Zone` -> `TenantArea` -> `Site` hierarchy |
-| `SEED_ISSUE_SERVICE_KEYS` | Opt (`true`) | Generates `CONFIG_ENGINE` (`bms_cfg_...`) and `EVENT_ENGINE` (`bms_evt_...`) API keys in `api_keys` and writes them directly into `config-engine.env`, `event-engine.env`, and `bms-backend.env` without echoing secrets |
+| `SEED_ISSUE_SERVICE_KEYS` | Opt (`true`) | Generates `CONFIG_ENGINE` (`bms_cfg_...`), `EVENT_ENGINE` (`bms_evt_...`), and `SCHEDULER_ENGINE` (`bms_sch_...`) API keys in `api_keys` and writes them directly into `config-engine.env`, `event-engine.env`, `scheduler-engine.env`, and `bms-backend.env` without echoing secrets |
 | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` *(and `MANAGER`, `OPERATOR`, `VIEWER`)* | Opt | Created **only** when both email and password are non-empty |
 
 ---
@@ -58,7 +58,7 @@ All inputs come from `${SECRETS_DIR}/seed.env` (never committed):
 ./scripts/health-check.sh
 ```
 
-To re-issue/rotate the generated `CONFIG_ENGINE` and `EVENT_ENGINE` service API keys later:
+To re-issue/rotate the generated `CONFIG_ENGINE`, `EVENT_ENGINE`, and `SCHEDULER_ENGINE` service API keys later:
 ```bash
 ./scripts/seed-bms.sh --rotate-service-keys
 ```

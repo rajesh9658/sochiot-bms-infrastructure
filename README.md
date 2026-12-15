@@ -99,31 +99,32 @@ All active `.env` files are gitignored. One script copies every template from `*
 ./scripts/preflight.sh
 ```
 
-### Starting BMS Backend & Running Fresh Initial Seed (Priority 1)
+### First-Time Database Migration & Initial Seed (Required Before First Start)
 
-Set `SUPERADMIN_EMAIL` and `SUPERADMIN_PASSWORD` in `${SECRETS_DIR}/seed.env`, then run migrations + RBAC + SuperAdmin + initial Company/Tenant/Site + Service API Keys in one shot:
+On a fresh database, you **must** seed RBAC permissions/roles, the SuperAdmin account, the initial organization/site hierarchy, and service-to-service API keys before starting the services cleanly:
 
-```bash
-./scripts/seed-bms.sh --with-migrations
-./scripts/deploy.sh bms-backend
-```
+1. Edit `${SECRETS_DIR}/seed.env` (created from [services/bms-backend/seed.env.example](services/bms-backend/seed.env.example)) and set:
+   - `SUPERADMIN_EMAIL` (your login email)
+   - `SUPERADMIN_PASSWORD` (at least 8 characters with uppercase, lowercase, digit, and special character from `!@#$%^&*()`)
+   - `CONFIRM_SUPERADMIN=true`
+   - Optional: customize `SEED_COMPANY_*`, `SEED_TENANT_*`, `SEED_SITE_NAME`, or `SEED_ADMIN_*` / `SEED_MANAGER_*` / `SEED_OPERATOR_*` / `SEED_VIEWER_*`
+2. Run the one-command migration + seed runner:
+   ```bash
+   ./scripts/seed-bms.sh --with-migrations
+   ```
+   This idempotent script automatically:
+   - Starts managed `postgres` & `redis` (and initializes DB roles)
+   - Runs `bms-migrate` (`prisma migrate deploy` across all BMS migrations)
+   - Deploys the full RBAC permission registry & 15 predefined roles
+   - Creates `Company` -> `Tenant` -> `Zone` -> `TenantArea` -> `Site` + `SUPER_ADMIN` user (and any optional role users)
+   - When `SEED_ISSUE_SERVICE_KEYS=true`, issues `CONFIG_ENGINE`, `EVENT_ENGINE`, and `SCHEDULER_ENGINE` API keys and writes them directly into `config-engine.env`, `event-engine.env`, `scheduler-engine.env`, and `bms-backend.env`
+3. Validate and deploy BMS Backend -> Config Engine -> remaining enabled services:
+   ```bash
+   ./scripts/preflight.sh
+   ./scripts/deploy.sh all
+   ```
 
-See [docs/21-fresh-migration-and-seeding.md](docs/21-fresh-migration-and-seeding.md) for all env-driven seed options.
-
-### Starting Config Engine (Priority 2)
-
-`./scripts/seed-bms.sh` automatically populates `BMS_SERVICE_TOKEN` in `config-engine.env` when `SEED_ISSUE_SERVICE_KEYS=true`:
-
-```bash
-./scripts/preflight.sh
-./scripts/deploy.sh config-engine
-```
-
-### Starting All Enabled Services
-
-```bash
-./scripts/deploy.sh all
-```
+See [docs/21-fresh-migration-and-seeding.md](docs/21-fresh-migration-and-seeding.md) for the complete seed variable reference and `--rotate-service-keys` usage.
 
 ---
 
@@ -173,4 +174,10 @@ For digest-tracked updates with automatic pre-update state capture and readiness
 
 ## Documentation Index
 
-See [docs/](docs/) for full operational guides (`01-architecture.md` through `20-acceptance-testing.md`) and [docs/audit/](docs/audit/) for the codebase audit.
+- **First Installation**: [docs/03-first-installation.md](docs/03-first-installation.md)
+- **Fresh Migration & Env-Driven Seeding**: [docs/21-fresh-migration-and-seeding.md](docs/21-fresh-migration-and-seeding.md)
+- **Environment Variables Reference**: [docs/07-environment-variables.md](docs/07-environment-variables.md)
+- **Architecture & Service Dependencies**: [docs/01-architecture.md](docs/01-architecture.md), [docs/19-service-dependencies.md](docs/19-service-dependencies.md)
+- **Nginx & Routing**: [docs/11-nginx-and-routing.md](docs/11-nginx-and-routing.md)
+- **All Operational Guides**: [docs/](docs/) (`01-architecture.md` through `21-fresh-migration-and-seeding.md`)
+- **Codebase & Readiness Audit**: [docs/audit/](docs/audit/)

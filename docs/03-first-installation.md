@@ -19,9 +19,9 @@ flowchart TD
    cd sochiot-bms-infrastructure
    docker login
    ```
-2. **Initialize Environment**:
+2. **Initialize Environment** *(copies all `*.env.example` templates, detects LAN IP, generates secrets & TLS certs)*:
    ```bash
-   ./scripts/setup.sh staging
+   ./scripts/setup.sh staging --profiles full
    ```
 3. **Run Fresh Migrations + Env-Driven Initial Seed (RBAC, SuperAdmin, Company/Tenant/Site & Service API Keys)**:
    Set `SUPERADMIN_EMAIL` and `SUPERADMIN_PASSWORD` in `${SECRETS_DIR}/seed.env`, then execute:
@@ -33,7 +33,7 @@ flowchart TD
    - Runs `bms-migrate` (`prisma migrate deploy`)
    - Seeds the RBAC permissions catalog & 15 predefined roles (`node dist/modules/rbac/rbac.deploy.js`)
    - Creates `SUPER_ADMIN`, initial `Company` -> `Tenant` -> `Zone` -> `TenantArea` -> `Site` (plus optional role users if configured in `seed.env`)
-   - Issues `CONFIG_ENGINE` & `EVENT_ENGINE` API keys and writes them directly into `config-engine.env`, `event-engine.env`, and `bms-backend.env`
+   - Issues `CONFIG_ENGINE`, `EVENT_ENGINE`, & `SCHEDULER_ENGINE` API keys and writes them directly into `config-engine.env`, `event-engine.env`, `scheduler-engine.env`, and `bms-backend.env`
 
    See [21-fresh-migration-and-seeding.md](21-fresh-migration-and-seeding.md) for full variable reference.
 
