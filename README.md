@@ -60,10 +60,42 @@ cd sochiot-bms-infrastructure
 # Authenticate to Docker Hub (use a read-only Personal Access Token)
 docker login
 
-# Initialize environment (staging | production | onprem)
-./scripts/setup.sh staging
+# Copy all .env files from *.env.example, detect host LAN IP, and generate secrets/certs:
+./scripts/setup.sh staging --profiles full
+```
 
-# Review and replace remaining external coordinates/tokens in secrets directory, then validate:
+To copy all `.env` files explicitly (without running host OS/Docker prerequisite checks), use:
+
+```bash
+# Recommended: copy templates + auto-generate random passwords, TLS certs, and LAN IP
+./scripts/copy-envs.sh staging --profiles full
+
+# Or raw 1-to-1 copy from every *.env.example (keeps CHANGE_ME_* placeholders)
+./scripts/copy-envs.sh staging --raw
+```
+
+---
+
+## Simplified Environment Files (Users vs Maintainers)
+
+All active `.env` files are gitignored. One script copies every template from `*.env.example` into two places:
+
+| Role | Files Created | Who Edits It | Purpose |
+|---|---|---|---|
+| **Compose Controller (User & Maintainer)** | `.env` *(from `.env.example` / `environments/<env>/.env.example`)* | Auto-populated (`setup.sh` / `copy-envs.sh`); edit only for custom domain/ports/profiles | Selects environment, profiles (`COMPOSE_PROFILES`), ports (`8080`/`8443`/`8883`), and detected `NGINX_SERVER_NAME` |
+| **Initial Admin Seed (User / QA / Maintainer)** | `${SECRETS_DIR}/seed.env` *(from `services/bms-backend/seed.env.example`)* | **Edit `SUPERADMIN_EMAIL` & `SUPERADMIN_PASSWORD`** | Seeds SuperAdmin, org/site hierarchy, and auto-issues service API keys via `seed-bms.sh` |
+| **Core BMS Runtime (Maintainer / Frontend UI)** | `${SECRETS_DIR}/bms-backend.env` *(from `services/bms-backend/.env.example`)* | Auto-wired; edit `FRONTEND_URL`, `ALLOWED_ORIGINS`, or `SMTP_*` if connecting UI/email | BMS Postgres/Mongo/Redis, JWT, CORS, and legacy config |
+| **Config Engine (Maintainer / Hardware)** | `${SECRETS_DIR}/config-engine.env` *(from `services/config-engine/.env.example`)* | Auto-wired (`MQTT_PUBLIC_HOST` uses detected IP); pass `--host` for a custom domain | Postgres, EMQX admin/MQTT, onboarding, `BMS_SERVICE_TOKEN` |
+| **Event Engine (Auto-wired)** | `${SECRETS_DIR}/event-engine.env` *(from `services/event-engine/.env.example`)* | Auto-wired by `copy-envs.sh` & `seed-bms.sh` | MongoDB, Redis Streams, EMQX, `BMS_SERVICE_TOKEN` |
+| **Scheduler Engine (Auto-wired)** | `${SECRETS_DIR}/scheduler-engine.env` *(from `services/scheduler-engine/.env.example`)* | Auto-wired by `copy-envs.sh` & `seed-bms.sh` | Postgres `scheduler_engine` schema & tokens |
+| **Shared DBs & EMQX (Maintainer)** | `${SECRETS_DIR}/infra.env` & `emqx/bootstrap-*` *(from `infrastructure/`)* | Auto-generated random passwords; customize only if integrating external infra | Postgres roles, Mongo root/service users, Redis & EMQX credentials |
+
+**What each person actually touches:**
+- **Local Developer / QA (User)**: Run `./scripts/setup.sh staging --profiles full` (auto-detects your LAN IP for `NGINX_SERVER_NAME` and `MQTT_PUBLIC_HOST`, and generates all DB/JWT/MQTT secrets). Set `SUPERADMIN_EMAIL` and `SUPERADMIN_PASSWORD` in `environments/staging/.secrets/seed.env`, then run `./scripts/seed-bms.sh --with-migrations --rotate-service-keys`.
+- **Production / On-Prem Maintainer**: Pass your public or LAN hostname cleanly with `./scripts/setup.sh production --host api.bms.sochiot.com --profiles full`, replace self-signed certs in `${CERTS_DIR}` with CA-signed certificates, configure `FRONTEND_URL`/`SMTP_*` in `bms-backend.env`, and run `./scripts/preflight.sh`.
+
+```bash
+# Validate everything before deploying (fails if any CHANGE_ME placeholder remains):
 ./scripts/preflight.sh
 ```
 

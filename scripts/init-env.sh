@@ -11,6 +11,7 @@ PROFILES="bms-backend,config-engine,gateway"
 SECRETS_DIR=""
 OFFLINE="false"
 HOST_NGINX="false"
+SERVER_HOST_OVERRIDE=""
 
 usage() {
   cat <<EOF
@@ -19,6 +20,7 @@ Usage: $0 [options]
   --infra <managed|external>          Infrastructure mode (default: managed)
   --profiles <csv>                    Compose profiles (default: bms-backend,config-engine,gateway)
   --secrets-dir <path>                Override secrets directory
+  --host <domain_or_ip>               Override NGINX_SERVER_NAME and MQTT_PUBLIC_HOST (default: auto-detect LAN IP)
   --offline                           Include docker-compose.offline.yml (pull_policy: never)
   --host-nginx                        Use host Nginx override (loopback API ports)
 EOF
@@ -30,6 +32,7 @@ while [[ $# -gt 0 ]]; do
     --infra)       INFRA_MODE="$2"; shift 2 ;;
     --profiles)    PROFILES="$2"; shift 2 ;;
     --secrets-dir) SECRETS_DIR="$2"; shift 2 ;;
+    --host)        SERVER_HOST_OVERRIDE="$2"; shift 2 ;;
     --offline)     OFFLINE="true"; shift ;;
     --host-nginx)  HOST_NGINX="true"; shift ;;
     -h|--help)     usage; exit 0 ;;
@@ -71,6 +74,12 @@ gen_secret() {
   openssl rand -hex 24
 }
 
+DETECTED_HOST_IP="$(detect_host_ip || true)"
+RESOLVED_LOCAL_HOST="${SERVER_HOST_OVERRIDE:-${DETECTED_HOST_IP:-localhost}}"
+if [[ -n "${DETECTED_HOST_IP}" ]]; then
+  log_info "Detected host LAN IPv4: ${DETECTED_HOST_IP}"
+fi
+
 # 1. Generate root .env if missing (never overwrite existing .env)
 ROOT_ENV="${REPO_ROOT}/.env"
 if [[ -f "${ROOT_ENV}" ]]; then
@@ -96,6 +105,9 @@ else
     -e "s|^SECRETS_DIR=.*|SECRETS_DIR=${SECRETS_DIR_ENV}|" \
     -e "s|^CERTS_DIR=.*|CERTS_DIR=${CERTS_DIR_ENV}|" \
     "${ROOT_ENV}"
+  if [[ -n "${SERVER_HOST_OVERRIDE}" || "${ENV_NAME}" == "staging" || "${ENV_NAME}" == "onprem" ]]; then
+    sed -i.bak -e "s|^NGINX_SERVER_NAME=.*|NGINX_SERVER_NAME=${RESOLVED_LOCAL_HOST}|" "${ROOT_ENV}"
+  fi
   if [[ "${OFFLINE}" == "true" ]]; then
     sed -i.bak -e "s|^APP_PULL_POLICY=.*|APP_PULL_POLICY=never|" "${ROOT_ENV}"
   fi
@@ -202,6 +214,7 @@ CFG_ENV="${SECRETS_DIR}/config-engine.env"
 if [[ ! -f "${CFG_ENV}" ]]; then
   cp "${REPO_ROOT}/services/config-engine/.env.example" "${CFG_ENV}"
   sed -i.bak \
+    -e "s|^MQTT_PUBLIC_HOST=.*|MQTT_PUBLIC_HOST=${RESOLVED_LOCAL_HOST}|" \
     -e "s|CHANGE_ME_CONFIG_DB_PASSWORD|${CONFIG_DB_PW}|g" \
     -e "s|CHANGE_ME_CONFIG_MQTT_PASSWORD|${CFG_MQTT_PW}|g" \
     -e "s|CHANGE_ME_EMQX_API_KEY|${EMQX_API_KEY}|g" \
@@ -212,7 +225,7 @@ if [[ ! -f "${CFG_ENV}" ]]; then
     "${CFG_ENV}"
   rm -f "${CFG_ENV}.bak"
   chmod 600 "${CFG_ENV}"
-  log_info "Generated ${CFG_ENV} (review MQTT_PUBLIC_HOST, BMS_SERVICE_TOKEN)"
+  log_info "Generated ${CFG_ENV} (review BMS_SERVICE_TOKEN)"
 fi
 
 EVT_ENV="${SECRETS_DIR}/event-engine.env"
@@ -251,10 +264,19 @@ fi
 # 5. Generate self-signed / internal CA TLS certificates if missing
 if [[ ! -f "${CERTS_DIR}/ca.pem" || ! -f "${CERTS_DIR}/server-cert.pem" || ! -f "${CERTS_DIR}/server-key.pem" ]]; then
   SERVER_CN="$(read_env_key "${ROOT_ENV}" NGINX_SERVER_NAME || echo "localhost")"
+  SAN_LIST="DNS:emqx,DNS:nginx,DNS:localhost,IP:127.0.0.1"
+  if is_ipv4 "${SERVER_CN}"; then
+    [[ "${SERVER_CN}" != "127.0.0.1" ]] && SAN_LIST="${SAN_LIST},IP:${SERVER_CN}"
+  elif [[ "${SERVER_CN}" != "localhost" && "${SERVER_CN}" != "nginx" && "${SERVER_CN}" != "emqx" ]]; then
+    SAN_LIST="${SAN_LIST},DNS:${SERVER_CN}"
+  fi
+  if [[ -n "${DETECTED_HOST_IP}" && "${DETECTED_HOST_IP}" != "${SERVER_CN}" ]]; then
+    SAN_LIST="${SAN_LIST},IP:${DETECTED_HOST_IP}"
+  fi
   (
     cd "${CERTS_DIR}"
     cat > ext.cnf <<EOF
-subjectAltName=DNS:emqx,DNS:nginx,DNS:localhost,DNS:${SERVER_CN},IP:127.0.0.1
+subjectAltName=${SAN_LIST}
 EOF
     openssl genrsa -out ca-key.pem 2048 2>/dev/null
     MSYS_NO_PATHCONV=1 openssl req -x509 -new -nodes -key ca-key.pem -sha256 -days 1825 \

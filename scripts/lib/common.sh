@@ -134,3 +134,31 @@ wait_service_healthy() {
   dc logs --tail 40 "${svc}" || true
   return 1
 }
+
+is_ipv4() {
+  [[ "${1:-}" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]
+}
+
+# Detect primary outbound non-loopback LAN IPv4 across Linux, macOS, and Windows Git Bash.
+detect_host_ip() {
+  local ip=""
+  if command -v ip >/dev/null 2>&1; then
+    ip="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src") {print $(i+1); exit}}' || true)"
+  fi
+  if [[ -z "${ip}" ]] && command -v hostname >/dev/null 2>&1; then
+    ip="$(hostname -I 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i !~ /^127\./ && $i ~ /^[0-9]+\./) {print $i; exit}}' || true)"
+  fi
+  if [[ -z "${ip}" ]] && command -v route >/dev/null 2>&1; then
+    # Windows route print -4 0.0.0.0
+    ip="$(route print -4 0.0.0.0 2>/dev/null | awk '$1=="0.0.0.0" && $2=="0.0.0.0" {print $4; exit}' | tr -d '\r' || true)"
+    # macOS fallback (route -n get default)
+    if [[ -z "${ip}" ]] && command -v ipconfig >/dev/null 2>&1; then
+      local iface
+      iface="$(route -n get default 2>/dev/null | awk '/interface:/{print $2; exit}' || true)"
+      [[ -n "${iface}" ]] && ip="$(ipconfig getifaddr "${iface}" 2>/dev/null || true)"
+    fi
+  fi
+  if is_ipv4 "${ip}" && [[ "${ip}" != 127.* && "${ip}" != "0.0.0.0" ]]; then
+    echo "${ip}"
+  fi
+}
