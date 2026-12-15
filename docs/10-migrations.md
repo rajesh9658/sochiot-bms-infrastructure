@@ -10,6 +10,13 @@ Migrations NEVER run automatically inside API/worker containers on replica boot.
 | `event-bootstrap` | `docker compose run --rm --no-deps event-bootstrap` (`node device-event-engine/dist/infra/mongo/bootstrap.js`) | MongoDB native driver (`$jsonSchema` + indexes) |
 | `scheduler-migrate` | `docker compose run --rm --no-deps scheduler-migrate` (`node scheduler-engine/dist/infra/db/migrate.js`) | Prisma 7.10 CLI + schema verify |
 
+## Fresh Initial Seeding
+After fresh migrations on a new database, run the environment-driven seed pipeline (RBAC, SuperAdmin, Company/Tenant/Site, and Service API Keys):
+```bash
+./scripts/seed-bms.sh --with-migrations
+```
+See [21-fresh-migration-and-seeding.md](21-fresh-migration-and-seeding.md) for all `seed.env` variables.
+
 ## Rules
 - Never run `prisma migrate dev` or `prisma migrate reset` in staging, production, or on-prem.
 - Take a backup (`./scripts/backup.sh`) before applying schema changes in production.

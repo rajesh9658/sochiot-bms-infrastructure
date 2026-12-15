@@ -241,6 +241,13 @@ if [[ ! -f "${SCH_ENV}" ]]; then
   log_info "Generated ${SCH_ENV} (review BMS_SERVICE_TOKEN, CONFIG_ENGINE_SERVICE_TOKEN)"
 fi
 
+SEED_ENV="${SECRETS_DIR}/seed.env"
+if [[ ! -f "${SEED_ENV}" ]]; then
+  cp "${REPO_ROOT}/services/bms-backend/seed.env.example" "${SEED_ENV}"
+  chmod 600 "${SEED_ENV}"
+  log_info "Generated ${SEED_ENV} (set SUPERADMIN_EMAIL and SUPERADMIN_PASSWORD before running ./scripts/seed-bms.sh)"
+fi
+
 # 5. Generate self-signed / internal CA TLS certificates if missing
 if [[ ! -f "${CERTS_DIR}/ca.pem" || ! -f "${CERTS_DIR}/server-cert.pem" || ! -f "${CERTS_DIR}/server-key.pem" ]]; then
   SERVER_CN="$(read_env_key "${ROOT_ENV}" NGINX_SERVER_NAME || echo "localhost")"

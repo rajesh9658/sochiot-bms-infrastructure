@@ -3,6 +3,7 @@ set -euo pipefail
 
 COMMON_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${COMMON_DIR}/../.." && pwd)"
+export MSYS_NO_PATHCONV=1
 
 log_info()  { printf '[INFO]  %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
 log_warn()  { printf '[WARN]  %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >&2; }
@@ -25,6 +26,8 @@ load_root_env() {
     COMPOSE_PROFILES="${caller_profiles}"
     export COMPOSE_PROFILES
   fi
+  SECRETS_DIR_RAW="${SECRETS_DIR:-}"
+  CERTS_DIR_RAW="${CERTS_DIR:-}"
   if [[ -n "${SECRETS_DIR:-}" && "${SECRETS_DIR}" == ./* ]]; then
     SECRETS_DIR="${REPO_ROOT}/${SECRETS_DIR#./}"
   fi
@@ -34,7 +37,12 @@ load_root_env() {
 }
 
 dc() {
-  (cd "${REPO_ROOT}" && docker compose "$@")
+  (
+    cd "${REPO_ROOT}"
+    SECRETS_DIR="${SECRETS_DIR_RAW:-${SECRETS_DIR:-}}" \
+    CERTS_DIR="${CERTS_DIR_RAW:-${CERTS_DIR:-}}" \
+    docker compose "$@"
+  )
 }
 
 # Read a single key from a dotenv file without exporting or echoing it.

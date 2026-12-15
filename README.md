@@ -67,17 +67,23 @@ docker login
 ./scripts/preflight.sh
 ```
 
-### Starting BMS Backend (Priority 1)
+### Starting BMS Backend & Running Fresh Initial Seed (Priority 1)
+
+Set `SUPERADMIN_EMAIL` and `SUPERADMIN_PASSWORD` in `${SECRETS_DIR}/seed.env`, then run migrations + RBAC + SuperAdmin + initial Company/Tenant/Site + Service API Keys in one shot:
 
 ```bash
+./scripts/seed-bms.sh --with-migrations
 ./scripts/deploy.sh bms-backend
 ```
 
+See [docs/21-fresh-migration-and-seeding.md](docs/21-fresh-migration-and-seeding.md) for all env-driven seed options.
+
 ### Starting Config Engine (Priority 2)
 
-After issuing the `CONFIG_ENGINE` service API key in BMS Backend and setting `BMS_SERVICE_TOKEN` in `config-engine.env`:
+`./scripts/seed-bms.sh` automatically populates `BMS_SERVICE_TOKEN` in `config-engine.env` when `SEED_ISSUE_SERVICE_KEYS=true`:
 
 ```bash
+./scripts/preflight.sh
 ./scripts/deploy.sh config-engine
 ```
 

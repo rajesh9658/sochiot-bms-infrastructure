@@ -63,6 +63,8 @@ services:
     logging: *app-logging
     networks:
       - sochiot_internal
+      # Required until raj967/sochiot-config-engine bakes Prisma schema-engine into the image
+      - sochiot_edge
 
   config-api:
     <<: *app-defaults
@@ -188,6 +190,8 @@ services:
     logging: *app-logging
     networks:
       - sochiot_internal
+      # Required until raj967/sochiot-scheduler-engine bakes Prisma schema-engine into the image
+      - sochiot_edge
 
   scheduler-api:
     <<: *app-defaults
