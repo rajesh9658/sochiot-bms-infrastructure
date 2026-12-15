@@ -33,7 +33,7 @@ check_image_ref() {
 
 profile_enabled "bms-backend" && check_image_ref "${BMS_BACKEND_IMAGE:-raj967/sochiot-bms-backend}:${BMS_BACKEND_TAG:-latest}"
 profile_enabled "config-engine" && check_image_ref "${CONFIG_ENGINE_IMAGE:-raj967/sochiot-config-engine}:${CONFIG_ENGINE_TAG:-latest}"
-profile_enabled "event-engine" && check_image_ref "${EVENT_ENGINE_IMAGE:-raj967/sochiot-event-engine}:${EVENT_ENGINE_TAG:-latest}"
+profile_enabled "event-engine" && check_image_ref "${EVENT_ENGINE_IMAGE:-raj967/sochiot-device-event-engine}:${EVENT_ENGINE_TAG:-latest}"
 profile_enabled "scheduler-engine" && check_image_ref "${SCHEDULER_ENGINE_IMAGE:-raj967/sochiot-scheduler-engine}:${SCHEDULER_ENGINE_TAG:-latest}"
 
 # 4. External infra connectivity advisory check

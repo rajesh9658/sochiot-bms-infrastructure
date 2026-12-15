@@ -5,6 +5,7 @@
 docker login
 ./scripts/offline-export.sh ./sochiot-bms-images.tar.gz
 ```
+Exports `raj967/sochiot-bms-backend:latest`, `raj967/sochiot-config-engine:latest`, `raj967/sochiot-device-event-engine:latest`, `raj967/sochiot-scheduler-engine:latest`, `nginx:1.27.4-alpine`, `postgres:16.8-alpine`, `mongo:8.0.6`, `redis:7.4.2-alpine`, `emqx/emqx:5.8.6`, and `docker.swagger.io/swaggerapi/swagger-ui:latest`.
 Transfer `sochiot-bms-infrastructure` (repo), `sochiot-bms-images.tar.gz`, and `sochiot-bms-images.tar.gz.sha256` to the air-gapped server.
 
 ## Import & Deploy on Air-Gapped Host

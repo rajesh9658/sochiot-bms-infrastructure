@@ -20,7 +20,7 @@ Deployment servers require **only** this repository, Docker, Docker Compose v2 (
 
 - **Priority 1 — BMS Backend** (`raj967/sochiot-bms-backend:latest`): Core API, JWT/RBAC, Location/Site hierarchy, Socket.IO, Reports, Telemetry Rollup (`:3001`).
 - **Priority 2 — Config Engine** (`raj967/sochiot-config-engine:latest`): Gateway registry, onboarding, templates, releases, MQTT config delivery (`config-api:3101`, `config-worker:3102`).
-- **Priority 3 — Event Engine** (`raj967/sochiot-event-engine:latest`): MQTT telemetry ingestion, Redis Streams batch writer, MongoDB telemetry API (`event-api:3201`, `event-worker:3202`, `event-batch-writer:3203`).
+- **Priority 3 — Event Engine** (`raj967/sochiot-device-event-engine:latest`): MQTT telemetry ingestion, Redis Streams batch writer, MongoDB telemetry API (`event-api:3201`, `event-worker:3202`, `event-batch-writer:3203`).
 - **Priority 4 — Scheduler Engine** (`raj967/sochiot-scheduler-engine:latest`): Scheduled rollouts & commands (`scheduler-api:3301`, `scheduler-worker:3302`).
 - **Shared Infrastructure** (`docker-compose.infra.yml`, managed or external): PostgreSQL `16.8-alpine`, MongoDB `8.0.6`, Redis `7.4.2-alpine`, EMQX `5.8.6`.
 - **API Gateway** (`nginx:1.27.4-alpine`): Reverse proxy with dynamic DNS resolution (`:8080`/`:8443` or `:80`/`:443`).

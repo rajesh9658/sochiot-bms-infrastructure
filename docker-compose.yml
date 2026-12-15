@@ -108,7 +108,7 @@ services:
   # Priority 3: Device Event Engine (Bms_config_engine/device-event-engine)
   # ===========================================================================
   event-bootstrap:
-    image: ${EVENT_ENGINE_IMAGE:-raj967/sochiot-event-engine}:${EVENT_ENGINE_TAG:-latest}
+    image: ${EVENT_ENGINE_IMAGE:-raj967/sochiot-device-event-engine}:${EVENT_ENGINE_TAG:-latest}
     pull_policy: ${APP_PULL_POLICY:-always}
     restart: "no"
     profiles: ["event-engine", "full"]
@@ -121,7 +121,7 @@ services:
 
   event-api:
     <<: *app-defaults
-    image: ${EVENT_ENGINE_IMAGE:-raj967/sochiot-event-engine}:${EVENT_ENGINE_TAG:-latest}
+    image: ${EVENT_ENGINE_IMAGE:-raj967/sochiot-device-event-engine}:${EVENT_ENGINE_TAG:-latest}
     profiles: ["event-engine", "full"]
     env_file:
       - ${SECRETS_DIR:?SECRETS_DIR is required}/event-engine.env
@@ -140,7 +140,7 @@ services:
 
   event-worker:
     <<: *app-defaults
-    image: ${EVENT_ENGINE_IMAGE:-raj967/sochiot-event-engine}:${EVENT_ENGINE_TAG:-latest}
+    image: ${EVENT_ENGINE_IMAGE:-raj967/sochiot-device-event-engine}:${EVENT_ENGINE_TAG:-latest}
     profiles: ["event-engine", "full"]
     command: ["node", "device-event-engine/dist/worker/index.js"]
     env_file:
@@ -159,7 +159,7 @@ services:
 
   event-batch-writer:
     <<: *app-defaults
-    image: ${EVENT_ENGINE_IMAGE:-raj967/sochiot-event-engine}:${EVENT_ENGINE_TAG:-latest}
+    image: ${EVENT_ENGINE_IMAGE:-raj967/sochiot-device-event-engine}:${EVENT_ENGINE_TAG:-latest}
     profiles: ["event-engine", "full"]
     command: ["node", "device-event-engine/dist/worker/batch-writer.js"]
     env_file:

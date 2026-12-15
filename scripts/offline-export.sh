@@ -10,7 +10,7 @@ OUT_FILE="${1:-${REPO_ROOT}/sochiot-bms-images-$(date -u +%Y%m%d).tar.gz}"
 IMAGES=(
   "raj967/sochiot-bms-backend:latest"
   "raj967/sochiot-config-engine:latest"
-  "raj967/sochiot-event-engine:latest"
+  "raj967/sochiot-device-event-engine:latest"
   "raj967/sochiot-scheduler-engine:latest"
   "nginx:1.27.4-alpine"
   "postgres:16.8-alpine"
