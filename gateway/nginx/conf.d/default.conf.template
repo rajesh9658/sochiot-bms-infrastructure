@@ -54,6 +54,11 @@ server {
         proxy_pass $upstream_scheduler;
     }
 
+    location = /swagger/specs/bms.yaml {
+        alias /etc/nginx/specs/bms.yaml;
+        default_type application/yaml;
+    }
+
     location ^~ /swagger/ {
         set $upstream_swagger http://swagger-ui:8080;
         rewrite ^/swagger/(.*)$ /$1 break;
@@ -133,6 +138,7 @@ server {
     }
 
     location / {
-        return 404;
+        set $upstream_frontend http://frontend:80;
+        proxy_pass $upstream_frontend;
     }
 }
