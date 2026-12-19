@@ -1,0 +1,11 @@
+services:
+  postgres:
+    networks:
+      - sochiot_internal
+      - postgres_local
+    ports:
+      - "127.0.0.1:5433:5432"
+
+networks:
+  postgres_local:
+    driver: bridge
