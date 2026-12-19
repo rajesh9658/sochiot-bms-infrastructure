@@ -309,4 +309,5 @@ EOF
   log_info "Generated internal TLS certificates in ${CERTS_DIR} (replace with CA-signed certs for public production)."
 fi
 
+bash "${SCRIPT_DIR}/swagger-auth.sh"
 log_info "Initialization complete. Next: populate issued BMS service API keys, then run ./scripts/validate-env.sh"

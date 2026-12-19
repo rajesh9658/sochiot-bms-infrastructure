@@ -13,6 +13,7 @@ flowchart LR
 
 ## Swagger / OpenAPI Routes
 - `/swagger/` -> `swagger-ui:8080` (strips `/swagger/` prefix; enabled in staging via `swagger` profile, opt-in for production/onprem).
+- `/swagger/specs/bms.json` -> `swagger-ui:8080/specs/bms.json` (mounted from `gateway/bms.json`).
 - `/swagger/specs/config.json` and `/api/config/v1/openapi.json` -> `config-api:3101/openapi.json`
 - `/swagger/specs/events.json` and `/api/events/v1/openapi.json` -> `event-api:3201/openapi.json`
 - `/swagger/specs/scheduler.json` and `/api/scheduler/v1/openapi.json` -> `scheduler-api:3301/openapi.json`

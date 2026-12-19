@@ -236,8 +236,10 @@ services:
     <<: *app-defaults
     image: ${SWAGGER_UI_IMAGE:-docker.swagger.io/swaggerapi/swagger-ui}:${SWAGGER_UI_TAG:-latest}
     profiles: ["swagger", "full"]
+    volumes:
+      - ./gateway/bms.json:/usr/share/nginx/html/specs/bms.json:ro
     environment:
-      URLS: '[{"url":"/swagger/specs/config.json","name":"Config Engine (v1)"},{"url":"/swagger/specs/events.json","name":"Device Event Engine (v1)"},{"url":"/swagger/specs/scheduler.json","name":"Scheduler Engine (v1)"}]'
+      URLS: '[{"url":"/swagger/specs/bms.json","name":"BMS Backend (v1)"},{"url":"/swagger/specs/config.json","name":"Config Engine (v1)"},{"url":"/swagger/specs/events.json","name":"Device Event Engine (v1)"},{"url":"/swagger/specs/scheduler.json","name":"Scheduler Engine (v1)"}]'
       URLS_PRIMARY_NAME: "Config Engine (v1)"
       VALIDATOR_URL: "none"
       PERSIST_AUTHORIZATION: "true"
@@ -267,6 +269,7 @@ services:
       - ./gateway/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./gateway/nginx/conf.d/default.conf.template:/etc/nginx/templates/default.conf.template:ro
       - ${CERTS_DIR:?CERTS_DIR is required}:/etc/nginx/certs:ro
+      - ${SECRETS_DIR:?SECRETS_DIR is required}/nginx-auth:/etc/nginx/auth:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/nginx-health >/dev/null 2>&1 || exit 1"]
       interval: 10s

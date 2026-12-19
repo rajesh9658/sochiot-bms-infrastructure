@@ -30,15 +30,21 @@ Deployment servers require **only** this repository, Docker, Docker Compose v2 (
 
 ## Swagger & OpenAPI URLs
 
+1. Open `swagger.env` in the active `SECRETS_DIR` (staging uses `environments/staging/.secrets/swagger.env`). Setup generates a separate Swagger login.
+2. For an existing deployment upgrading to password protection, run `bash scripts/swagger-auth.sh` and then `docker compose up -d --no-deps nginx`.
+3. Open `https://<host>:<NGINX_HTTPS_PORT>/swagger/` and enter `SWAGGER_USERNAME` and `SWAGGER_PASSWORD` in the browser prompt. API calls use their own credentials.
+4. To rotate the password, edit `swagger.env` and rerun `bash scripts/swagger-auth.sh`. The mounted directory makes the new hash available immediately.
+
 When the `swagger` profile is enabled (default in `staging`):
 
 - **Interactive Swagger UI**: `http://<host>:<NGINX_HTTP_PORT>/swagger/` (or `https://<host>:<NGINX_HTTPS_PORT>/swagger/`)
 - **Live OpenAPI JSON Specs**:
+  - BMS Backend: `/swagger/specs/bms.json`
   - Config Engine: `/api/config/v1/openapi.json` (and `/swagger/specs/config.json`)
   - Event Engine: `/api/events/v1/openapi.json` (and `/swagger/specs/events.json`)
   - Scheduler Engine: `/api/scheduler/v1/openapi.json` (and `/swagger/specs/scheduler.json`)
 
-> Note: `ismartaccess_bms_backend` ships static `docs/openapi.yaml` / `docs/swagger.json` in its source repo and does not mount a runtime `/openapi.json` endpoint in its Docker image.
+Select **BMS Backend (v1)** in the Swagger UI dropdown. The Swagger container serves [gateway/bms.json](gateway/bms.json), a snapshot of `ismartaccess_bms_backend/docs/openapi.yaml`. Refresh this file when the backend contract changes. Use the relative server `/api/v1` and exclude gateway-blocked internal routes.
 
 ---
 

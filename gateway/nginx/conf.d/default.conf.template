@@ -6,6 +6,7 @@ server {
     listen 8080;
     listen 8443 ssl;
     server_name ${NGINX_SERVER_NAME};
+    auth_basic_user_file /etc/nginx/auth/swagger.htpasswd;
 
     ssl_certificate     /etc/nginx/certs/server-cert.pem;
     ssl_certificate_key /etc/nginx/certs/server-key.pem;
@@ -37,24 +38,32 @@ server {
     }
 
     location = /swagger/specs/config.json {
+        auth_basic "SochIoT Swagger";
+        proxy_set_header Authorization "";
         set $upstream_config http://config-api:3101;
         rewrite ^ /openapi.json break;
         proxy_pass $upstream_config;
     }
 
     location = /swagger/specs/events.json {
+        auth_basic "SochIoT Swagger";
+        proxy_set_header Authorization "";
         set $upstream_event http://event-api:3201;
         rewrite ^ /openapi.json break;
         proxy_pass $upstream_event;
     }
 
     location = /swagger/specs/scheduler.json {
+        auth_basic "SochIoT Swagger";
+        proxy_set_header Authorization "";
         set $upstream_scheduler http://scheduler-api:3301;
         rewrite ^ /openapi.json break;
         proxy_pass $upstream_scheduler;
     }
 
     location ^~ /swagger/ {
+        auth_basic "SochIoT Swagger";
+        proxy_set_header Authorization "";
         set $upstream_swagger http://swagger-ui:8080;
         rewrite ^/swagger/(.*)$ /$1 break;
         proxy_pass $upstream_swagger;
@@ -98,6 +107,8 @@ server {
 
     # Config Engine API (+ OpenAPI JSON)
     location = /api/config/v1/openapi.json {
+        auth_basic "SochIoT Swagger";
+        proxy_set_header Authorization "";
         set $upstream_config http://config-api:3101;
         rewrite ^ /openapi.json break;
         proxy_pass $upstream_config;
@@ -110,6 +121,8 @@ server {
 
     # Device Event Engine API (+ OpenAPI JSON)
     location = /api/events/v1/openapi.json {
+        auth_basic "SochIoT Swagger";
+        proxy_set_header Authorization "";
         set $upstream_event http://event-api:3201;
         rewrite ^ /openapi.json break;
         proxy_pass $upstream_event;
@@ -122,6 +135,8 @@ server {
 
     # Scheduler Engine API (+ OpenAPI JSON)
     location = /api/scheduler/v1/openapi.json {
+        auth_basic "SochIoT Swagger";
+        proxy_set_header Authorization "";
         set $upstream_scheduler http://scheduler-api:3301;
         rewrite ^ /openapi.json break;
         proxy_pass $upstream_scheduler;
