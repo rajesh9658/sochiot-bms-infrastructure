@@ -18,6 +18,6 @@ docker compose ps -a
 
 Compare the running services with the selected profiles. Check for successful migration jobs and `READY` or `HEALTHY` results.
 
-With the full profile, expect 14 healthy services and four one-time jobs that exit with code 0. If workers report `Subscribe error: Not authorized`, check the denied topic in `docker compose logs --tail 50 emqx`. After updating the mounted ACL, run `docker compose restart emqx` and wait for both workers to reconnect.
+With the full profile, expect 15 healthy services including `swagger-auth` and four one-time jobs that exit with code 0. If workers report `Subscribe error: Not authorized`, check the denied topic in `docker compose logs --tail 50 emqx`. After updating the mounted ACL, run `docker compose restart emqx` and wait for both workers to reconnect.
 
 Check `http://<host>:8080/swagger/` for the API documentation. For later changes, follow [existing installations](07-environment-variables.md#existing-installations).

@@ -75,6 +75,11 @@ for cert_file in ca.pem server-cert.pem server-key.pem; do
 done
 
 # Validate enabled application services
+if profile_enabled "swagger"; then
+  check_no_placeholders "${SECRETS_DIR}/swagger.env" "swagger.env"
+  check_required_keys "${SECRETS_DIR}/swagger.env" "swagger.env" SWAGGER_USERNAME SWAGGER_PASSWORD
+fi
+
 if profile_enabled "bms-backend"; then
   BMS_ENV="${SECRETS_DIR}/bms-backend.env"
   check_no_placeholders "${BMS_ENV}" "bms-backend.env"

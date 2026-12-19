@@ -50,6 +50,12 @@ probe_http "scheduler-api"     "http://127.0.0.1:3301/api/scheduler/v1/ready" ||
 probe_http "scheduler-worker"  "http://127.0.0.1:3302/ready" || FAIL=1
 
 if profile_enabled "swagger"; then
+  if dc exec -T swagger-auth wget -qO- http://127.0.0.1:8081/login >/dev/null 2>&1; then
+    log_info "READY   swagger-auth"
+  else
+    log_error "UNREADY swagger-auth"
+    FAIL=1
+  fi
   if dc exec -T swagger-ui wget -qO- http://127.0.0.1:8080/ >/dev/null 2>&1; then
     log_info "READY   swagger-ui -> /swagger/"
   else

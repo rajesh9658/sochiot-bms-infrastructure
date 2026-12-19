@@ -86,7 +86,8 @@ expand_runtime_services() {
     config-engine)    echo "config-api config-worker" ;;
     event-engine)     echo "event-api event-worker event-batch-writer" ;;
     scheduler-engine) echo "scheduler-api scheduler-worker" ;;
-    swagger|swagger-ui) echo "swagger-ui" ;;
+    swagger) echo "swagger-auth swagger-ui" ;;
+    swagger-auth|swagger-ui) echo "${target}" ;;
     gateway|nginx)    echo "nginx" ;;
     config-api|config-worker|event-api|event-worker|event-batch-writer|scheduler-api|scheduler-worker|swagger-ui)
       echo "${target}"
@@ -97,7 +98,7 @@ expand_runtime_services() {
       profile_enabled "config-engine" && out+=("config-api" "config-worker")
       profile_enabled "event-engine" && out+=("event-api" "event-worker" "event-batch-writer")
       profile_enabled "scheduler-engine" && out+=("scheduler-api" "scheduler-worker")
-      profile_enabled "swagger" && out+=("swagger-ui")
+      profile_enabled "swagger" && out+=("swagger-auth" "swagger-ui")
       profile_enabled "gateway" && out+=("nginx")
       echo "${out[*]}"
       ;;

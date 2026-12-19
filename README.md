@@ -31,9 +31,9 @@ Deployment servers require **only** this repository, Docker, Docker Compose v2 (
 ## Swagger & OpenAPI URLs
 
 1. Open `swagger.env` in the active `SECRETS_DIR` (staging uses `environments/staging/.secrets/swagger.env`). Setup generates a separate Swagger login.
-2. For an existing deployment upgrading to password protection, run `bash scripts/swagger-auth.sh` and then `docker compose up -d --no-deps nginx`.
-3. Open `https://<host>:<NGINX_HTTPS_PORT>/swagger/` and enter `SWAGGER_USERNAME` and `SWAGGER_PASSWORD` in the browser prompt. API calls use their own credentials.
-4. To rotate the password, edit `swagger.env` and rerun `bash scripts/swagger-auth.sh`. The mounted directory makes the new hash available immediately.
+2. For an existing deployment upgrading to form login, run `bash scripts/swagger-auth.sh` and then `docker compose up -d --no-deps swagger-auth swagger-ui nginx`.
+3. Open `https://<host>:<NGINX_HTTPS_PORT>/swagger/` and enter `SWAGGER_USERNAME` and `SWAGGER_PASSWORD` on the sign-in page. Sessions expire after eight hours. API calls use their own credentials.
+4. To change either credential, edit `swagger.env` and run `docker compose up -d --no-deps --force-recreate swagger-auth`. This ends all active Swagger sessions.
 
 When the `swagger` profile is enabled (default in `staging`):
 

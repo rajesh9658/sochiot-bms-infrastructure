@@ -30,6 +30,8 @@ services:
     pull_policy: never
   scheduler-worker:
     pull_policy: never
+  swagger-auth:
+    pull_policy: never
   swagger-ui:
     pull_policy: never
   nginx:

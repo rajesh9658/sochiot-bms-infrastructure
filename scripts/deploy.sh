@@ -94,7 +94,8 @@ deploy_scheduler_engine() {
 deploy_gateway() {
   if profile_enabled "swagger"; then
     log_info "Deploying Swagger UI..."
-    dc up -d --no-deps --no-build swagger-ui
+    dc up -d --no-deps --no-build swagger-auth swagger-ui
+    wait_service_healthy "swagger-auth"
     wait_service_healthy "swagger-ui"
   fi
   profile_enabled "gateway" || return 0

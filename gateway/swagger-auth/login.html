@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in to Swagger</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #eee; color: #212529; font: 14px system-ui, sans-serif; }
+    main { width: min(240px, 90%); margin: 40px auto; }
+    h1 { font-size: 24px; font-weight: 500; margin: 0 0 6px; }
+    input, button { display: block; width: 100%; border-radius: 4px; font: inherit; }
+    input { padding: 8px; border: 1px solid #ccc; margin-bottom: 13px; }
+    input:focus { outline: 2px solid #80bdff; outline-offset: -1px; }
+    button { background: #007bff; border: 0; color: white; padding: 9px; font-size: 16px; cursor: pointer; }
+    button:hover { background: #0069d9; }
+    [role=alert] { color: #a31423; }
+    [role=alert]:empty { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Please sign in</h1>
+    <form method="post" action="/swagger/login">
+      <input name="username" aria-label="Username" placeholder="Username" autocomplete="username" autofocus required>
+      <input name="password" type="password" aria-label="Password" placeholder="Password" autocomplete="current-password" required>
+      <p role="alert"><!--error--></p>
+      <button type="submit">Sign in</button>
+    </form>
+  </main>
+</body>
+</html>
