@@ -82,11 +82,6 @@ function genServiceSecret(identity) {
   if (!superEmail || !superPass) throw new Error("SUPERADMIN_EMAIL and SUPERADMIN_PASSWORD are required");
   if (process.env.CONFIRM_SUPERADMIN !== "true") throw new Error("CONFIRM_SUPERADMIN=true is required");
 
-  const strength = pwdSvc.validatePasswordStrength(superPass);
-  if (!strength.valid) {
-    throw new Error("SUPERADMIN_PASSWORD policy check failed: " + strength.errors.join("; "));
-  }
-
   const companyCode = (process.env.SEED_COMPANY_CODE || "SOCHIOT_HQ").trim();
   const companyName = (process.env.SEED_COMPANY_NAME || "SochIoT Headquarters").trim();
   const companyEmail = (process.env.SEED_COMPANY_EMAIL || superEmail).trim();

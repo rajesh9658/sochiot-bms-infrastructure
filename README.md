@@ -104,7 +104,7 @@ Preflight runs environment validation, checks Compose configuration and checks i
 ### 6. Deploy and verify
 
 ```bash
-./scripts/deploy.sh all
+docker compose up -d --build
 docker compose ps -a
 ./scripts/health-check.sh
 ```

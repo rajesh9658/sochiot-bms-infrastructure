@@ -31,7 +31,7 @@ All inputs come from `${SECRETS_DIR}/seed.env` (never committed):
 |---|---|---|
 | `SUPERADMIN_NAME` | Opt (`Super Administrator`) | Display name of the initial `SUPER_ADMIN` |
 | `SUPERADMIN_EMAIL` | **Required** | Login email for `SUPER_ADMIN` |
-| `SUPERADMIN_PASSWORD` | **Required** | Must be >= 8 chars with uppercase, lowercase, digit, and special char (`!@#$%^&*()`) |
+| `SUPERADMIN_PASSWORD` | **Required** | Seeding accepts a nonempty password of any length and character mix. Rerunning the seed resets the matching SuperAdmin account to this password. |
 | `CONFIRM_SUPERADMIN` | **Required (`true`)** | Explicit non-local safety confirmation |
 | `SEED_COMPANY_NAME`, `SEED_COMPANY_CODE`, `SEED_COMPANY_EMAIL` | Opt | Root `Company` record (`SOCHIOT_HQ`) |
 | `SEED_TENANT_NAME`, `SEED_TENANT_EMAIL` | Opt | Initial `Tenant` linked to `Company` |
