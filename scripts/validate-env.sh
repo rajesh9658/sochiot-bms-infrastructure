@@ -32,14 +32,28 @@ check_required_keys() {
   local file="$1"
   local label="$2"
   shift 2
-  [[ -f "${file}" ]] || return
+  [[ -f "${file}" ]] || return 0
   local k val
   for k in "$@"; do
     val="$(read_env_key "${file}" "${k}" || true)"
-    if [[ -z "${val}" ]]; then
-      err_msg "${label}: required key '${k}' is missing or empty"
-    fi
+    case "${val}" in
+      ''|'""'|"''") err_msg "${label}: required key '${k}' is missing or empty" ;;
+    esac
   done
+}
+
+check_bms_credential() {
+  local key="$1" alias="$2" value
+  [[ -f "${BMS_ENV}" ]] || return 0
+  value="$(read_env_key "${BMS_ENV}" "${key}" || true)"
+  case "${value}" in
+    ''|'""'|"''")
+      value="$(read_env_key "${BMS_ENV}" "${alias}" || true)"
+      case "${value}" in
+        ''|'""'|"''") err_msg "bms-backend.env: set ${key} or ${alias} for Sochiot service login" ;;
+      esac
+      ;;
+  esac
 }
 
 # Validate managed infra files
@@ -66,7 +80,9 @@ if profile_enabled "bms-backend"; then
   check_no_placeholders "${BMS_ENV}" "bms-backend.env"
   check_required_keys "${BMS_ENV}" "bms-backend.env" \
     PORT NODE_ENV ISA_API_GATEWAY_URL HARDWARE_API_KEY DATABASE_URL \
-    MONGODB_URI REDIS_HOST REDIS_PORT RABBITMQ_URL JWT_SECRET SOCHIOT_EMAIL SOCHIOT_PASSWORD
+    MONGODB_URI REDIS_HOST REDIS_PORT RABBITMQ_URL JWT_SECRET
+  check_bms_credential SOCHIOT_EMAIL USER_NAME
+  check_bms_credential SOCHIOT_PASSWORD PASSWORD
 
   jwt_val="$(read_env_key "${BMS_ENV}" JWT_SECRET || true)"
   if [[ -n "${jwt_val}" && ${#jwt_val} -lt 32 ]]; then
@@ -83,6 +99,11 @@ if profile_enabled "config-engine"; then
     CONFIG_SIGNING_SECRET CREDENTIAL_EXPORT_ENCRYPTION_KEY \
     BMS_ADAPTER_MODE BMS_AUTH_BASE_URL BMS_LOCATION_BASE_URL \
     BMS_AUTH_ISSUER BMS_AUTH_AUDIENCE BMS_SERVICE_TOKEN BMS_AUTH_INTROSPECT_PATH
+
+  case "$(read_env_key "${CFG_ENV}" EVENT_ENGINE_INTERNAL_URL || true)" in
+    ''|'""'|"''") ;;
+    *) check_required_keys "${CFG_ENV}" "config-engine.env" EVENT_PROJECTION_TOKEN ;;
+  esac
 
   if [[ "$(read_env_key "${CFG_ENV}" NODE_ENV || true)" == "production" ]]; then
     [[ "$(read_env_key "${CFG_ENV}" BMS_ADAPTER_MODE || true)" == "bms" ]] || err_msg "config-engine.env: BMS_ADAPTER_MODE must be 'bms' in production"

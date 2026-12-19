@@ -53,78 +53,63 @@ When the `swagger` profile is enabled (default in `staging`):
 
 ## Quick Installation
 
+This walkthrough uses a fresh staging database, managed infrastructure and the full service profile. Run commands in Bash from the repository root. For an existing installation, start with [updating environment files](docs/07-environment-variables.md#existing-installations).
+
+### 1. Clone the repository and sign in to Docker Hub
+
 ```bash
 git clone https://github.com/rajesh9658/sochiot-bms-infrastructure.git
 cd sochiot-bms-infrastructure
-
-# Authenticate to Docker Hub (use a read-only Personal Access Token)
 docker login
+```
 
-# Copy all .env files from *.env.example, detect host LAN IP, and generate secrets/certs:
+### 2. Generate the staging files
+
+```bash
 ./scripts/setup.sh staging --profiles full
 ```
 
-To copy all `.env` files explicitly (without running host OS/Docker prerequisite checks), use:
+Setup creates the root `.env`, service files and TLS certificates under `environments/staging/.secrets/`. It detects the LAN IP. To use a specific hostname, add `--host <hostname>` on the first run. Setup preserves existing files.
+
+### 3. Configure the account and service endpoints
+
+In the root `.env`, confirm `SOCHIOT_ENV=staging`, `COMPOSE_PROFILES=full` and the paths for `SECRETS_DIR` and `CERTS_DIR`. Open the following files under `environments/staging/.secrets/`.
+
+| File | What to set or verify |
+|---|---|
+| `seed.env` | Set `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD`, `CONFIRM_SUPERADMIN=true` and `SEED_ISSUE_SERVICE_KEYS=true`. Review company, tenant and site details. |
+| `bms-backend.env` | Set `FRONTEND_URL` to the UI origin. Review CORS, SMTP and [legacy Sochiot login](docs/07-environment-variables.md#legacy-sochiot-login). |
+| `config-engine.env` | Set `MQTT_PUBLIC_HOST` to the address reachable by devices. Check that `MQTT_PORT` matches the published `EMQX_MQTTS_PORT` (default `8883`). |
+| `event-engine.env` | Match `MQTT_INSTALLATION_ID`, `MQTT_TOPIC_PREFIX` and `EVENT_PROJECTION_TOKEN` with Config Engine. |
+| `scheduler-engine.env` | Verify `CONFIG_ENGINE_BASE_URL=http://config-api:3101` for the managed stack. |
+
+See the [environment guide](docs/07-environment-variables.md) for shared credentials, optional settings and existing deployments.
+
+### 4. Migrate the database and issue service keys
 
 ```bash
-# Recommended: copy templates + auto-generate random passwords, TLS certs, and LAN IP
-./scripts/copy-envs.sh staging --profiles full
-
-# Or raw 1-to-1 copy from every *.env.example (keeps CHANGE_ME_* placeholders)
-./scripts/copy-envs.sh staging --raw
+./scripts/seed-bms.sh --with-migrations
 ```
 
----
+The script starts managed PostgreSQL and Redis, applies BMS migrations, loads RBAC roles and creates the initial administrator and site hierarchy. On a fresh install it writes the issued keys to the four service files. Check the seed summary for all three engines before continuing. See the [seed reference](docs/21-fresh-migration-and-seeding.md) for password requirements and key rotation.
 
-## Simplified Environment Files (Users vs Maintainers)
-
-All active `.env` files are gitignored. One script copies every template from `*.env.example` into two places:
-
-| Role | Files Created | Who Edits It | Purpose |
-|---|---|---|---|
-| **Compose Controller (User & Maintainer)** | `.env` *(from `.env.example` / `environments/<env>/.env.example`)* | Auto-populated (`setup.sh` / `copy-envs.sh`); edit only for custom domain/ports/profiles | Selects environment, profiles (`COMPOSE_PROFILES`), ports (`8080`/`8443`/`8883`), and detected `NGINX_SERVER_NAME` |
-| **Initial Admin Seed (User / QA / Maintainer)** | `${SECRETS_DIR}/seed.env` *(from `services/bms-backend/seed.env.example`)* | **Edit `SUPERADMIN_EMAIL` & `SUPERADMIN_PASSWORD`** | Seeds SuperAdmin, org/site hierarchy, and auto-issues service API keys via `seed-bms.sh` |
-| **Core BMS Runtime (Maintainer / Frontend UI)** | `${SECRETS_DIR}/bms-backend.env` *(from `services/bms-backend/.env.example`)* | Auto-wired; edit `FRONTEND_URL`, `ALLOWED_ORIGINS`, or `SMTP_*` if connecting UI/email | BMS Postgres/Mongo/Redis, JWT, CORS, and legacy config |
-| **Config Engine (Maintainer / Hardware)** | `${SECRETS_DIR}/config-engine.env` *(from `services/config-engine/.env.example`)* | Auto-wired (`MQTT_PUBLIC_HOST` uses detected IP); pass `--host` for a custom domain | Postgres, EMQX admin/MQTT, onboarding, `BMS_SERVICE_TOKEN` |
-| **Event Engine (Auto-wired)** | `${SECRETS_DIR}/event-engine.env` *(from `services/event-engine/.env.example`)* | Auto-wired by `copy-envs.sh` & `seed-bms.sh` | MongoDB, Redis Streams, EMQX, `BMS_SERVICE_TOKEN` |
-| **Scheduler Engine (Auto-wired)** | `${SECRETS_DIR}/scheduler-engine.env` *(from `services/scheduler-engine/.env.example`)* | Auto-wired by `copy-envs.sh` & `seed-bms.sh` | Postgres `scheduler_engine` schema & tokens |
-| **Shared DBs & EMQX (Maintainer)** | `${SECRETS_DIR}/infra.env` & `emqx/bootstrap-*` *(from `infrastructure/`)* | Auto-generated random passwords; customize only if integrating external infra | Postgres roles, Mongo root/service users, Redis & EMQX credentials |
-
-**What each person actually touches:**
-- **Local Developer / QA (User)**: Run `./scripts/setup.sh staging --profiles full` (auto-detects your LAN IP for `NGINX_SERVER_NAME` and `MQTT_PUBLIC_HOST`, and generates all DB/JWT/MQTT secrets). Set `SUPERADMIN_EMAIL` and `SUPERADMIN_PASSWORD` in `environments/staging/.secrets/seed.env`, then run `./scripts/seed-bms.sh --with-migrations --rotate-service-keys`.
-- **Production / On-Prem Maintainer**: Pass your public or LAN hostname cleanly with `./scripts/setup.sh production --host api.bms.sochiot.com --profiles full`, replace self-signed certs in `${CERTS_DIR}` with CA-signed certificates, configure `FRONTEND_URL`/`SMTP_*` in `bms-backend.env`, and run `./scripts/preflight.sh`.
+### 5. Validate the configuration
 
 ```bash
-# Validate everything before deploying (fails if any CHANGE_ME placeholder remains):
 ./scripts/preflight.sh
 ```
 
-### First-Time Database Migration & Initial Seed (Required Before First Start)
+Preflight runs environment validation, checks Compose configuration and checks image availability. Resolve any reported placeholders in the named files and rerun preflight. Investigate registry warnings before deployment.
 
-On a fresh database, you **must** seed RBAC permissions/roles, the SuperAdmin account, the initial organization/site hierarchy, and service-to-service API keys before starting the services cleanly:
+### 6. Deploy and verify
 
-1. Edit `${SECRETS_DIR}/seed.env` (created from [services/bms-backend/seed.env.example](services/bms-backend/seed.env.example)) and set:
-   - `SUPERADMIN_EMAIL` (your login email)
-   - `SUPERADMIN_PASSWORD` (at least 8 characters with uppercase, lowercase, digit, and special character from `!@#$%^&*()`)
-   - `CONFIRM_SUPERADMIN=true`
-   - Optional: customize `SEED_COMPANY_*`, `SEED_TENANT_*`, `SEED_SITE_NAME`, or `SEED_ADMIN_*` / `SEED_MANAGER_*` / `SEED_OPERATOR_*` / `SEED_VIEWER_*`
-2. Run the one-command migration + seed runner:
-   ```bash
-   ./scripts/seed-bms.sh --with-migrations
-   ```
-   This idempotent script automatically:
-   - Starts managed `postgres` & `redis` (and initializes DB roles)
-   - Runs `bms-migrate` (`prisma migrate deploy` across all BMS migrations)
-   - Deploys the full RBAC permission registry & 15 predefined roles
-   - Creates `Company` -> `Tenant` -> `Zone` -> `TenantArea` -> `Site` + `SUPER_ADMIN` user (and any optional role users)
-   - When `SEED_ISSUE_SERVICE_KEYS=true`, issues `CONFIG_ENGINE`, `EVENT_ENGINE`, and `SCHEDULER_ENGINE` API keys and writes them directly into `config-engine.env`, `event-engine.env`, `scheduler-engine.env`, and `bms-backend.env`
-3. Validate and deploy BMS Backend -> Config Engine -> remaining enabled services:
-   ```bash
-   ./scripts/preflight.sh
-   ./scripts/deploy.sh all
-   ```
+```bash
+./scripts/deploy.sh all
+docker compose ps -a
+./scripts/health-check.sh
+```
 
-See [docs/21-fresh-migration-and-seeding.md](docs/21-fresh-migration-and-seeding.md) for the complete seed variable reference and `--rotate-service-keys` usage.
+Check that enabled APIs and workers are running, migration and bootstrap jobs exited with code 0, and health checks report `READY` or `HEALTHY`. Open `http://<host>:8080/swagger/` to check staging API documentation. For failures, see [troubleshooting](docs/15-troubleshooting.md).
 
 ---
 

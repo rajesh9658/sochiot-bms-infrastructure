@@ -207,10 +207,21 @@ if [[ ! -f "${BMS_ENV}" ]]; then
     "${BMS_ENV}"
   rm -f "${BMS_ENV}.bak"
   chmod 600 "${BMS_ENV}"
-  log_info "Generated ${BMS_ENV} (review FRONTEND_URL, CONFIG_ENGINE_API_KEY, EVENT_ENGINE_API_KEY)"
+  log_info "Generated ${BMS_ENV} (review FRONTEND_URL, service API keys, and legacy Sochiot login settings)"
 fi
 
 CFG_ENV="${SECRETS_DIR}/config-engine.env"
+EVT_ENV="${SECRETS_DIR}/event-engine.env"
+# A newly created peer must use the projection token already configured by the other engine.
+if [[ ! -f "${CFG_ENV}" || ! -f "${EVT_ENV}" ]]; then
+  existing_projection_token="$(read_env_key "${CFG_ENV}" EVENT_PROJECTION_TOKEN || true)"
+  if [[ -z "${existing_projection_token}" ]]; then
+    existing_projection_token="$(read_env_key "${EVT_ENV}" EVENT_PROJECTION_TOKEN || true)"
+  fi
+  EVT_PROJ_TOKEN="${existing_projection_token:-${EVT_PROJ_TOKEN}}"
+fi
+evt_proj_token_replacement="$(printf '%s' "${EVT_PROJ_TOKEN}" | sed 's/[&|\\]/\\&/g')"
+
 if [[ ! -f "${CFG_ENV}" ]]; then
   cp "${REPO_ROOT}/services/config-engine/.env.example" "${CFG_ENV}"
   sed -i.bak \
@@ -221,14 +232,18 @@ if [[ ! -f "${CFG_ENV}" ]]; then
     -e "s|CHANGE_ME_EMQX_API_SECRET|${EMQX_API_SECRET}|g" \
     -e "s|CHANGE_ME_CONFIG_SIGNING_SECRET_MIN_32_CHARS|${CFG_SIGN_SECRET}|g" \
     -e "s|CHANGE_ME_EXPORT_KEY_MIN_32_CHARS|${EXPORT_ENC_KEY}|g" \
-    -e "s|CHANGE_ME_EVENT_PROJECTION_TOKEN|${EVT_PROJ_TOKEN}|g" \
+    -e "s|CHANGE_ME_EVENT_PROJECTION_TOKEN|${evt_proj_token_replacement}|g" \
     "${CFG_ENV}"
+  if [[ "${INFRA_MODE}" == "managed" ]]; then
+    mqtt_public_port="$(read_env_key "${ROOT_ENV}" EMQX_MQTTS_PORT || true)"
+    mqtt_public_port="$(printf '%s' "${mqtt_public_port:-8883}" | sed 's/[&|\\]/\\&/g')"
+    sed -i.bak -e "s|^MQTT_PORT=.*|MQTT_PORT=${mqtt_public_port}|" "${CFG_ENV}"
+  fi
   rm -f "${CFG_ENV}.bak"
   chmod 600 "${CFG_ENV}"
   log_info "Generated ${CFG_ENV} (review BMS_SERVICE_TOKEN)"
 fi
 
-EVT_ENV="${SECRETS_DIR}/event-engine.env"
 if [[ ! -f "${EVT_ENV}" ]]; then
   cp "${REPO_ROOT}/services/event-engine/.env.example" "${EVT_ENV}"
   sed -i.bak \
@@ -236,7 +251,7 @@ if [[ ! -f "${EVT_ENV}" ]]; then
     -e "s|CHANGE_ME_EVENT_MONGO_PASSWORD|${MONGO_EVENT_PW}|g" \
     -e "s|CHANGE_ME_REDIS_PASSWORD|${REDIS_PW}|g" \
     -e "s|CHANGE_ME_EVENT_MQTT_PASSWORD|${EVT_MQTT_PW}|g" \
-    -e "s|CHANGE_ME_EVENT_PROJECTION_TOKEN|${EVT_PROJ_TOKEN}|g" \
+    -e "s|CHANGE_ME_EVENT_PROJECTION_TOKEN|${evt_proj_token_replacement}|g" \
     "${EVT_ENV}"
   rm -f "${EVT_ENV}.bak"
   chmod 600 "${EVT_ENV}"
