@@ -1,0 +1,88 @@
+# =============================================================================
+# Local Development Override (ZERO Docker Hub push/pull)
+# Lives on branch `local-dev` so main / staging / production files stay untouched.
+#
+# Usage (from F:\Sochiot Projects\sochiot-bms-infrastructure):
+#   docker compose -f docker-compose.yml -f docker-compose.infra.yml \
+#     -f docker-compose.staging.yml -f docker-compose.postgres-local.yml \
+#     -f docker-compose.local-dev.yml up -d --build config-migrate config-api config-worker
+#
+# After editing OpenAPI only (run `npm run contracts:generate` in Bms_config_engine):
+#   docker compose -f docker-compose.yml -f docker-compose.infra.yml \
+#     -f docker-compose.staging.yml -f docker-compose.postgres-local.yml \
+#     -f docker-compose.local-dev.yml restart config-api
+# =============================================================================
+
+services:
+  config-migrate:
+    image: sochiot-config-engine:local
+    pull_policy: never
+    build:
+      context: ../Bms_config_engine
+      dockerfile: config-engine/Dockerfile
+
+  config-api:
+    image: sochiot-config-engine:local
+    pull_policy: never
+    build:
+      context: ../Bms_config_engine
+      dockerfile: config-engine/Dockerfile
+    volumes:
+      - ${CERTS_DIR:?CERTS_DIR is required}:/etc/sochiot/certs:ro
+      - ../Bms_config_engine/contracts/v1/openapi.v1.json:/app/contracts/dist/openapi.v1.json:ro
+
+  config-worker:
+    image: sochiot-config-engine:local
+    pull_policy: never
+    build:
+      context: ../Bms_config_engine
+      dockerfile: config-engine/Dockerfile
+
+  event-bootstrap:
+    image: sochiot-device-event-engine:local
+    pull_policy: never
+    build:
+      context: ../Bms_config_engine
+      dockerfile: device-event-engine/Dockerfile
+
+  event-api:
+    image: sochiot-device-event-engine:local
+    pull_policy: never
+    build:
+      context: ../Bms_config_engine
+      dockerfile: device-event-engine/Dockerfile
+
+  event-worker:
+    image: sochiot-device-event-engine:local
+    pull_policy: never
+    build:
+      context: ../Bms_config_engine
+      dockerfile: device-event-engine/Dockerfile
+
+  event-batch-writer:
+    image: sochiot-device-event-engine:local
+    pull_policy: never
+    build:
+      context: ../Bms_config_engine
+      dockerfile: device-event-engine/Dockerfile
+
+  scheduler-migrate:
+    image: sochiot-scheduler-engine:local
+    pull_policy: never
+    build:
+      context: ../Bms_config_engine
+      dockerfile: scheduler-engine/Dockerfile
+
+  scheduler-api:
+    image: sochiot-scheduler-engine:local
+    pull_policy: never
+    build:
+      context: ../Bms_config_engine
+      dockerfile: scheduler-engine/Dockerfile
+
+  scheduler-worker:
+    image: sochiot-scheduler-engine:local
+    pull_policy: never
+    build:
+      context: ../Bms_config_engine
+      dockerfile: scheduler-engine/Dockerfile
