@@ -53,13 +53,8 @@ esac
 require_cmd openssl
 
 if [[ -z "${SECRETS_DIR}" ]]; then
-  if [[ "${ENV_NAME}" == "production" && -d "/opt/sochiot" && -w "/opt/sochiot" ]]; then
-    SECRETS_DIR="/opt/sochiot/secrets/production"
-    SECRETS_DIR_ENV="/opt/sochiot/secrets/production"
-  else
-    SECRETS_DIR="${REPO_ROOT}/environments/${ENV_NAME}/.secrets"
-    SECRETS_DIR_ENV="./environments/${ENV_NAME}/.secrets"
-  fi
+  SECRETS_DIR="${REPO_ROOT}/environments/${ENV_NAME}/.secrets"
+  SECRETS_DIR_ENV="./environments/${ENV_NAME}/.secrets"
 else
   SECRETS_DIR_ENV="${SECRETS_DIR}"
 fi
