@@ -21,3 +21,7 @@ services:
   scheduler-api:
     ports:
       - "127.0.0.1:${SCHEDULER_API_PORT:-3301}:3301"
+
+  frontend:
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:80"

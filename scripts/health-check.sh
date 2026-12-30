@@ -49,6 +49,15 @@ probe_http "event-batch-writer" "http://127.0.0.1:3203/ready" || FAIL=1
 probe_http "scheduler-api"     "http://127.0.0.1:3301/api/scheduler/v1/ready" || FAIL=1
 probe_http "scheduler-worker"  "http://127.0.0.1:3302/ready" || FAIL=1
 
+if profile_enabled "frontend"; then
+  if dc exec -T frontend wget -qO- http://127.0.0.1/healthz >/dev/null 2>&1; then
+    log_info "READY   frontend -> /"
+  else
+    log_error "UNREADY frontend"
+    FAIL=1
+  fi
+fi
+
 if profile_enabled "swagger"; then
   if dc exec -T swagger-auth wget -qO- http://127.0.0.1:8081/login >/dev/null 2>&1; then
     log_info "READY   swagger-auth"

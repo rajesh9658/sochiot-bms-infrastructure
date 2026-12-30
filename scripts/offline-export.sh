@@ -12,6 +12,7 @@ IMAGES=(
   "raj967/sochiot-config-engine:latest"
   "raj967/sochiot-device-event-engine:latest"
   "raj967/sochiot-scheduler-engine:latest"
+  "raj967/sochiot-frontend:latest"
   "nginx:1.27.4-alpine"
   "postgres:16.8-alpine"
   "mongo:8.0.6"

@@ -230,6 +230,23 @@ services:
       start_period: 15s
 
   # ===========================================================================
+  # Priority 5: BMS Web Frontend (BMS-Industrial-IoT-Frontent)
+  # ===========================================================================
+  frontend:
+    <<: *app-defaults
+    image: ${FRONTEND_IMAGE:-raj967/sochiot-frontend}:${FRONTEND_TAG:-latest}
+    profiles: ["frontend", "full"]
+    environment:
+      # Gateway container handles /api/*, /socket.io/*, and /swagger routing
+      BACKEND_UPSTREAM: ""
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  # ===========================================================================
   # Swagger / OpenAPI Interactive Docs UI (Stateless, optional in production)
   # ===========================================================================
   swagger-auth:

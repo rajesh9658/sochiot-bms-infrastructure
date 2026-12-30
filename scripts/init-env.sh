@@ -7,7 +7,7 @@ source "${SCRIPT_DIR}/lib/common.sh"
 
 ENV_NAME="staging"
 INFRA_MODE="managed"
-PROFILES="bms-backend,config-engine,gateway"
+PROFILES="bms-backend,config-engine,frontend,gateway"
 SECRETS_DIR=""
 OFFLINE="false"
 HOST_NGINX="false"
