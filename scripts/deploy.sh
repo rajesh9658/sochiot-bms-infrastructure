@@ -91,6 +91,16 @@ deploy_scheduler_engine() {
   record_digest "scheduler-worker"
 }
 
+deploy_frontend() {
+  log_info "Deploying Priority 5: frontend..."
+  if [[ "${APP_PULL_POLICY:-always}" != "never" ]]; then
+    dc pull frontend
+  fi
+  dc up -d --no-deps --no-build frontend
+  wait_service_healthy "frontend"
+  record_digest "frontend"
+}
+
 deploy_gateway() {
   if profile_enabled "swagger"; then
     log_info "Deploying Swagger UI..."
@@ -123,6 +133,10 @@ case "${TARGET}" in
     deploy_scheduler_engine
     deploy_gateway
     ;;
+  frontend)
+    deploy_frontend
+    deploy_gateway
+    ;;
   gateway|nginx)
     deploy_gateway
     ;;
@@ -131,10 +145,11 @@ case "${TARGET}" in
     profile_enabled "config-engine" && deploy_config_engine
     profile_enabled "event-engine" && deploy_event_engine
     profile_enabled "scheduler-engine" && deploy_scheduler_engine
+    profile_enabled "frontend" && deploy_frontend
     deploy_gateway
     ;;
   *)
-    die "Usage: $0 <bms-backend|config-engine|event-engine|scheduler-engine|gateway|all>"
+    die "Usage: $0 <bms-backend|config-engine|event-engine|scheduler-engine|frontend|gateway|all>"
     ;;
 esac
 

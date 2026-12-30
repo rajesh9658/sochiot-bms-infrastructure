@@ -176,7 +176,9 @@ server {
         proxy_pass $upstream_scheduler;
     }
 
+    # Serve BMS Web Frontend SPA when `frontend` profile is enabled
     location / {
-        return 404;
+        set $upstream_frontend http://frontend:80;
+        proxy_pass $upstream_frontend;
     }
 }
