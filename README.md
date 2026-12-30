@@ -86,9 +86,11 @@ In the root `.env`, confirm `SOCHIOT_ENV=staging`, `COMPOSE_PROFILES=full` and t
 |---|---|
 | `seed.env` | Set `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD`, `CONFIRM_SUPERADMIN=true` and `SEED_ISSUE_SERVICE_KEYS=true`. Review company, tenant and site details. |
 | `bms-backend.env` | Set `FRONTEND_URL` to the UI origin. Review CORS, SMTP and [legacy Sochiot login](docs/07-environment-variables.md#legacy-sochiot-login). |
-| `config-engine.env` | Set `MQTT_PUBLIC_HOST` to the address reachable by devices. Check that `MQTT_PORT` matches the published `EMQX_MQTTS_PORT` (default `8883`). |
-| `event-engine.env` | Match `MQTT_INSTALLATION_ID`, `MQTT_TOPIC_PREFIX` and `EVENT_PROJECTION_TOKEN` with Config Engine. |
+| `config-engine.env` | Set `MQTT_PUBLIC_HOST` to the address reachable by devices. Check that `MQTT_PORT` matches the published `EMQX_MQTTS_PORT` (default `8883`). Optional: `THIRD_PARTY_OFFLINE_TTL_SEC` controls stale third-party gateway offline sweep TTL. |
+| `event-engine.env` | Match `MQTT_INSTALLATION_ID`, `MQTT_TOPIC_PREFIX` and `EVENT_PROJECTION_TOKEN` with Config Engine. For third-party `tp/v1` ingestion, set `THIRD_PARTY_INGEST_ENABLED=true`, `CONFIG_ENGINE_INTERNAL_URL` (e.g. `http://config-api:3101`), and `CONFIG_ENGINE_SERVICE_TOKEN` — omitting either `CONFIG_ENGINE_INTERNAL_*` variable disables third-party online heartbeats and HTTP cold-load projection fallback. |
 | `scheduler-engine.env` | Verify `CONFIG_ENGINE_BASE_URL=http://config-api:3101` for the managed stack. |
+
+> **EMQX ACL reminder (`infrastructure/emqx/acl.conf`):** Keep both `svc-event-worker` subscribe rules (`"tp/v1/+/+/#"` and `"$share/event-engine/tp/v1/+/+/#"`) present on every staging and partner deployment so third-party ingestion is authorized.
 
 See the [environment guide](docs/07-environment-variables.md) for shared credentials, optional settings and existing deployments.
 
