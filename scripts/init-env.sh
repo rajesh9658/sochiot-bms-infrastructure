@@ -133,6 +133,7 @@ JWT_SECRET_VAL="$(openssl rand -hex 32)"
 HW_API_KEY_VAL="$(gen_secret)"
 CFG_SIGN_SECRET="$(openssl rand -hex 32)"
 EXPORT_ENC_KEY="$(openssl rand -hex 32)"
+GW_SECRET_ENC_KEY="$(openssl rand -hex 32)"
 EVT_PROJ_TOKEN="$(gen_secret)"
 LEGACY_SVC_PW="$(gen_secret)"
 
@@ -230,6 +231,7 @@ if [[ ! -f "${CFG_ENV}" ]]; then
     -e "s|CHANGE_ME_EMQX_API_SECRET|${EMQX_API_SECRET}|g" \
     -e "s|CHANGE_ME_CONFIG_SIGNING_SECRET_MIN_32_CHARS|${CFG_SIGN_SECRET}|g" \
     -e "s|CHANGE_ME_EXPORT_KEY_MIN_32_CHARS|${EXPORT_ENC_KEY}|g" \
+    -e "s|CHANGE_ME_GATEWAY_SECRET_KEY_64_HEX|${GW_SECRET_ENC_KEY}|g" \
     -e "s|CHANGE_ME_EVENT_PROJECTION_TOKEN|${evt_proj_token_replacement}|g" \
     "${CFG_ENV}"
   if [[ "${INFRA_MODE}" == "managed" ]]; then
