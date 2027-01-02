@@ -80,6 +80,8 @@ services:
       - ${SECRETS_DIR:?SECRETS_DIR is required}/infra.env
     ports:
       - "${EMQX_BIND_IP:-0.0.0.0}:${EMQX_MQTTS_PORT:-8883}:8883"
+      # Plain TCP MQTT for legacy non-TLS devices — restrict access via firewall/security group or VPN.
+      - "${EMQX_BIND_IP:-0.0.0.0}:${EMQX_MQTT_PORT:-1883}:1883"
     volumes:
       - emqx_data:/opt/emqx/data
       - ./infrastructure/emqx/emqx.conf:/opt/emqx/etc/emqx.conf:ro
