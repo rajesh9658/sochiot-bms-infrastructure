@@ -2,7 +2,8 @@
 
 ```mermaid
 flowchart LR
-    Client["Client"] --> Nginx["Nginx (:8080/:8443)"]
+    Client["Client"] --> Nginx["Nginx (:8080/:8443 or :80/:443)"]
+    Nginx -->|"/"| FE["frontend:80 (frontend profile)"]
     Nginx -->|"/api/v1/, /invitations/, /socket.io/"| BMS["bms-backend:3001"]
     Nginx -->|"/api/config/v1/"| CFG["config-api:3101"]
     Nginx -->|"/api/events/v1/"| EVT["event-api:3201"]

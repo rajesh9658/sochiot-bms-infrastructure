@@ -12,15 +12,17 @@ SECRETS_DIR=""
 OFFLINE="false"
 HOST_NGINX="false"
 SERVER_HOST_OVERRIDE=""
+SKIP_CERTS="false"
 
 usage() {
   cat <<EOF
 Usage: $0 [options]
   --env <staging|production|onprem>   Target environment (default: staging)
   --infra <managed|external>          Infrastructure mode (default: managed)
-  --profiles <csv>                    Compose profiles (default: bms-backend,config-engine,gateway)
+  --profiles <csv>                    Compose profiles (default: bms-backend,config-engine,frontend,gateway)
   --secrets-dir <path>                Override secrets directory
   --host <domain_or_ip>               Override NGINX_SERVER_NAME and MQTT_PUBLIC_HOST (default: auto-detect LAN IP)
+  --skip-certs                        Create envs only; generate TLS certs later via ./scripts/gen-certs.sh
   --offline                           Include docker-compose.offline.yml (pull_policy: never)
   --host-nginx                        Use host Nginx override (loopback API ports)
 EOF
@@ -33,6 +35,7 @@ while [[ $# -gt 0 ]]; do
     --profiles)    PROFILES="$2"; shift 2 ;;
     --secrets-dir) SECRETS_DIR="$2"; shift 2 ;;
     --host)        SERVER_HOST_OVERRIDE="$2"; shift 2 ;;
+    --skip-certs)  SKIP_CERTS="true"; shift ;;
     --offline)     OFFLINE="true"; shift ;;
     --host-nginx)  HOST_NGINX="true"; shift ;;
     -h|--help)     usage; exit 0 ;;
@@ -53,13 +56,8 @@ esac
 require_cmd openssl
 
 if [[ -z "${SECRETS_DIR}" ]]; then
-  if [[ "${ENV_NAME}" == "production" && -d "/opt/sochiot" && -w "/opt/sochiot" ]]; then
-    SECRETS_DIR="/opt/sochiot/secrets/production"
-    SECRETS_DIR_ENV="/opt/sochiot/secrets/production"
-  else
-    SECRETS_DIR="${REPO_ROOT}/environments/${ENV_NAME}/.secrets"
-    SECRETS_DIR_ENV="./environments/${ENV_NAME}/.secrets"
-  fi
+  SECRETS_DIR="${REPO_ROOT}/environments/${ENV_NAME}/.secrets"
+  SECRETS_DIR_ENV="./environments/${ENV_NAME}/.secrets"
 else
   SECRETS_DIR_ENV="${SECRETS_DIR}"
 fi
@@ -135,6 +133,7 @@ JWT_SECRET_VAL="$(openssl rand -hex 32)"
 HW_API_KEY_VAL="$(gen_secret)"
 CFG_SIGN_SECRET="$(openssl rand -hex 32)"
 EXPORT_ENC_KEY="$(openssl rand -hex 32)"
+GW_SECRET_ENC_KEY="$(openssl rand -hex 32)"
 EVT_PROJ_TOKEN="$(gen_secret)"
 LEGACY_SVC_PW="$(gen_secret)"
 
@@ -232,6 +231,7 @@ if [[ ! -f "${CFG_ENV}" ]]; then
     -e "s|CHANGE_ME_EMQX_API_SECRET|${EMQX_API_SECRET}|g" \
     -e "s|CHANGE_ME_CONFIG_SIGNING_SECRET_MIN_32_CHARS|${CFG_SIGN_SECRET}|g" \
     -e "s|CHANGE_ME_EXPORT_KEY_MIN_32_CHARS|${EXPORT_ENC_KEY}|g" \
+    -e "s|CHANGE_ME_GATEWAY_SECRET_KEY_64_HEX|${GW_SECRET_ENC_KEY}|g" \
     -e "s|CHANGE_ME_EVENT_PROJECTION_TOKEN|${evt_proj_token_replacement}|g" \
     "${CFG_ENV}"
   if [[ "${INFRA_MODE}" == "managed" ]]; then
@@ -276,38 +276,12 @@ if [[ ! -f "${SEED_ENV}" ]]; then
   log_info "Generated ${SEED_ENV} (set SUPERADMIN_EMAIL and SUPERADMIN_PASSWORD before running ./scripts/seed-bms.sh)"
 fi
 
-# 5. Generate self-signed / internal CA TLS certificates if missing
-if [[ ! -f "${CERTS_DIR}/ca.pem" || ! -f "${CERTS_DIR}/server-cert.pem" || ! -f "${CERTS_DIR}/server-key.pem" ]]; then
-  SERVER_CN="$(read_env_key "${ROOT_ENV}" NGINX_SERVER_NAME || echo "localhost")"
-  SAN_LIST="DNS:emqx,DNS:nginx,DNS:localhost,IP:127.0.0.1"
-  if is_ipv4 "${SERVER_CN}"; then
-    [[ "${SERVER_CN}" != "127.0.0.1" ]] && SAN_LIST="${SAN_LIST},IP:${SERVER_CN}"
-  elif [[ "${SERVER_CN}" != "localhost" && "${SERVER_CN}" != "nginx" && "${SERVER_CN}" != "emqx" ]]; then
-    SAN_LIST="${SAN_LIST},DNS:${SERVER_CN}"
-  fi
-  if [[ -n "${DETECTED_HOST_IP}" && "${DETECTED_HOST_IP}" != "${SERVER_CN}" ]]; then
-    SAN_LIST="${SAN_LIST},IP:${DETECTED_HOST_IP}"
-  fi
-  (
-    cd "${CERTS_DIR}"
-    cat > ext.cnf <<EOF
-subjectAltName=${SAN_LIST}
-EOF
-    openssl genrsa -out ca-key.pem 2048 2>/dev/null
-    MSYS_NO_PATHCONV=1 openssl req -x509 -new -nodes -key ca-key.pem -sha256 -days 1825 \
-      -subj "/CN=SochIoT-${ENV_NAME}-Internal-CA" -out ca.pem
-    openssl genrsa -out server-key.pem 2048 2>/dev/null
-    MSYS_NO_PATHCONV=1 openssl req -new -key server-key.pem -subj "/CN=${SERVER_CN}" \
-      -out server.csr
-    openssl x509 -req -in server.csr -CA ca.pem \
-      -CAkey ca-key.pem -CAcreateserial -out server-cert.pem \
-      -days 825 -sha256 -extfile ext.cnf
-    rm -f server.csr ca.srl ext.cnf
-    chmod 600 ca-key.pem server-key.pem
-    chmod 644 ca.pem server-cert.pem
-  )
-  log_info "Generated internal TLS certificates in ${CERTS_DIR} (replace with CA-signed certs for public production)."
+# 5. Generate self-signed / internal CA TLS certificates unless --skip-certs was passed
+if [[ "${SKIP_CERTS}" == "true" ]]; then
+  log_info "Skipped TLS certificate generation (--skip-certs). Run ./scripts/gen-certs.sh after editing .env."
+else
+  bash "${SCRIPT_DIR}/gen-certs.sh"
 fi
 
 bash "${SCRIPT_DIR}/swagger-auth.sh"
-log_info "Initialization complete. Next: populate issued BMS service API keys, then run ./scripts/validate-env.sh"
+log_info "Initialization complete. Next: review envs, run ./scripts/gen-certs.sh (if skipped), run ./scripts/seed-bms.sh --with-migrations, then ./scripts/validate-env.sh"
